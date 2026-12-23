@@ -1,0 +1,1080 @@
+package br.com.tormenta.companion.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.platform.Font
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.awt.SwingPanel
+import br.com.tormenta.companion.domain.model.*
+import br.com.tormenta.companion.data.local.AssetLoader
+import javax.swing.JPanel
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+enum class AppPage(val label: String) {
+    LIBRARY("Biblioteca"),
+    READER("Leitor"),
+    SETTINGS("Configurações")
+}
+
+/** Fontes locais licenciadas sob SIL Open Font License 1.1. */
+private val InterfaceFont = FontFamily(
+    Font(resource = "assets/fonts/NotoSans-Regular.ttf", weight = FontWeight.Normal),
+    Font(resource = "assets/fonts/NotoSans-Medium.ttf", weight = FontWeight.Medium),
+    Font(resource = "assets/fonts/NotoSans-Bold.ttf", weight = FontWeight.Bold)
+)
+
+private val EditorialFont = FontFamily(
+    Font(resource = "assets/fonts/NotoSerifDisplay-Regular.ttf", weight = FontWeight.Normal),
+    Font(resource = "assets/fonts/NotoSerifDisplay-SemiBold.ttf", weight = FontWeight.SemiBold),
+    Font(resource = "assets/fonts/NotoSerifDisplay-Bold.ttf", weight = FontWeight.Bold)
+)
+
+/** Ícones vetoriais simples desenhados no próprio aplicativo; não dependem de fontes de ícones. */
+@Composable
+private fun AppGlyph(name: String, tint: Color, modifier: Modifier = Modifier.size(19.dp)) {
+    Canvas(modifier) {
+        val stroke = 1.8.dp.toPx()
+        val w = size.width
+        val h = size.height
+        val cx = w * 0.5f
+        val cy = h * 0.5f
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float) {
+            drawLine(tint, Offset(x1, y1), Offset(x2, y2), strokeWidth = stroke, cap = StrokeCap.Round)
+        }
+        when (name) {
+            "library" -> {
+                val top = h * 0.20f
+                val bottom = h * 0.82f
+                val left = w * 0.12f
+                val right = w * 0.88f
+                line(cx, top, cx, bottom)
+                line(left, top + h * 0.06f, cx - w * 0.04f, top + h * 0.14f)
+                line(cx - w * 0.04f, top + h * 0.14f, cx - w * 0.04f, bottom)
+                line(cx, top + h * 0.14f, right, top + h * 0.06f)
+                line(right, top + h * 0.06f, right, bottom)
+                line(left, bottom, cx - w * 0.04f, bottom)
+                line(cx + w * 0.04f, bottom, right, bottom)
+            }
+            "reader" -> {
+                drawRect(tint, topLeft = Offset(w * 0.18f, h * 0.12f), size = androidx.compose.ui.geometry.Size(w * 0.64f, h * 0.76f), style = Stroke(stroke))
+                line(w * 0.32f, h * 0.34f, w * 0.68f, h * 0.34f)
+                line(w * 0.32f, h * 0.50f, w * 0.68f, h * 0.50f)
+                line(w * 0.32f, h * 0.66f, w * 0.58f, h * 0.66f)
+            }
+            "settings" -> {
+                val radius = minOf(w, h) * 0.30f
+                drawCircle(tint, radius = radius, center = Offset(cx, cy), style = Stroke(stroke))
+                drawCircle(tint, radius = radius * 0.32f, center = Offset(cx, cy), style = Stroke(stroke))
+                for (index in 0 until 8) {
+                    val angle = index * (Math.PI / 4.0)
+                    val start = radius * 1.15f
+                    val end = radius * 1.75f
+                    line(
+                        cx + kotlin.math.cos(angle).toFloat() * start,
+                        cy + kotlin.math.sin(angle).toFloat() * start,
+                        cx + kotlin.math.cos(angle).toFloat() * end,
+                        cy + kotlin.math.sin(angle).toFloat() * end
+                    )
+                }
+            }
+            "search" -> {
+                drawCircle(tint, radius = minOf(w, h) * 0.29f, center = Offset(w * 0.40f, h * 0.40f), style = Stroke(stroke))
+                line(w * 0.61f, h * 0.61f, w * 0.86f, h * 0.86f)
+            }
+        }
+    }
+}
+
+/** Carrega as imagens do classpath JVM e mantém cache de bitmaps durante a sessão. */
+private object ArtAssets {
+    private val cache = ConcurrentHashMap<String, ImageBitmap>()
+
+    fun cached(path: String): ImageBitmap? = cache[path]
+
+    suspend fun load(path: String): ImageBitmap? {
+        if (path.isBlank()) return null
+        cache[path]?.let { return it }
+        val bitmap = AssetLoader.imageBitmap("assets/$path")
+        if (bitmap != null) cache[path] = bitmap
+        return bitmap
+    }
+}
+
+@Composable
+private fun rememberAsset(path: String): ImageBitmap? {
+    val cached = ArtAssets.cached(path)
+    val bitmap by produceState<ImageBitmap?>(initialValue = cached, key1 = path) {
+        if (value == null) {
+            value = withContext(Dispatchers.IO) { ArtAssets.load(path) }
+        }
+    }
+    return bitmap
+}
+
+@Composable
+private fun BrandEmblem(modifier: Modifier = Modifier, alpha: Float = 1f) {
+    val bitmap = rememberAsset("branding/tormenta-logo.png")
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap,
+            contentDescription = "Emblema do acervo",
+            modifier = modifier,
+            contentScale = ContentScale.Fit,
+            alpha = alpha
+        )
+    } else {
+        Box(
+            modifier = modifier.clip(RoundedCornerShape(18.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF8E2937), Color(0xFF3B2029), Color(0xFFB28A4D)))),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("TL", color = Color(0xFFFFF2D8), fontWeight = FontWeight.Black, fontSize = 24.sp, letterSpacing = 1.sp)
+        }
+    }
+}
+
+@Composable
+private fun AssetImage(
+    path: String,
+    description: String,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Fit,
+    alpha: Float = 1f
+) {
+    val bitmap = rememberAsset(path)
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap,
+            contentDescription = description,
+            modifier = modifier,
+            contentScale = contentScale,
+            alpha = alpha
+        )
+    }
+}
+
+@Composable
+fun TormentaApp(
+    officialBooks: List<Book>,
+    tabs: List<SavedBrowserTab>,
+    activeTabId: String?,
+    browserPanel: JPanel,
+    browserReady: Boolean,
+    browserError: String?,
+    notice: String?,
+    page: AppPage,
+    settings: AppSettings,
+    onPageChange: (AppPage) -> Unit,
+    onOpenBook: (Book) -> Unit,
+    onActivateTab: (String) -> Unit,
+    onCloseTab: (String) -> Unit,
+    onBack: () -> Unit,
+    onForward: () -> Unit,
+    onReload: () -> Unit,
+    onFind: (String, Boolean) -> Unit,
+    onFindNext: (String, Boolean) -> Unit,
+    onFindPrevious: (String, Boolean) -> Unit,
+    onClearFind: () -> Unit,
+    onToggleWindowMaximize: () -> Unit,
+    onCloseNotice: () -> Unit,
+    onSaveSettings: (AppSettings) -> Unit,
+    onOpenOfficialCatalogue: () -> Unit,
+    onOpenOfficialPage: (String) -> Unit,
+    onClearSession: () -> Unit
+) {
+    val scheme = if (settings.darkTheme) {
+        darkColorScheme(
+            primary = Color(0xFF9C4654),
+            onPrimary = Color(0xFFFFFFFF),
+            primaryContainer = Color(0xFF49242D),
+            onPrimaryContainer = Color(0xFFFFE9E8),
+            secondary = Color(0xFFD0AD6B),
+            onSecondary = Color(0xFF2D2111),
+            tertiary = Color(0xFF9EB79E),
+            background = Color(0xFF151417),
+            onBackground = Color(0xFFF0EAE4),
+            surface = Color(0xFF211E22),
+            onSurface = Color(0xFFF0EAE4),
+            surfaceVariant = Color(0xFF302A2F),
+            onSurfaceVariant = Color(0xFFC7BBC0),
+            outline = Color(0xFF6B5B61),
+            outlineVariant = Color(0xFF453A40),
+            error = Color(0xFFE68B83)
+        )
+    } else {
+        lightColorScheme(
+            primary = Color(0xFF773642),
+            onPrimary = Color(0xFFFFFFFF),
+            primaryContainer = Color(0xFFF0D8DC),
+            onPrimaryContainer = Color(0xFF38151D),
+            secondary = Color(0xFF795922),
+            onSecondary = Color(0xFFFFFFFF),
+            tertiary = Color(0xFF426344),
+            background = Color(0xFFF3EFE8),
+            onBackground = Color(0xFF2A2523),
+            surface = Color(0xFFFFFCF7),
+            onSurface = Color(0xFF2A2523),
+            surfaceVariant = Color(0xFFEAE2D9),
+            onSurfaceVariant = Color(0xFF615852),
+            outline = Color(0xFF8C7E74),
+            outlineVariant = Color(0xFFD8CEC3)
+        )
+    }
+
+    val allBooks = officialBooks
+
+    val baseTypography = Typography()
+    val appTypography = baseTypography.copy(
+        displayLarge = baseTypography.displayLarge.copy(fontFamily = EditorialFont),
+        displayMedium = baseTypography.displayMedium.copy(fontFamily = EditorialFont),
+        displaySmall = baseTypography.displaySmall.copy(fontFamily = EditorialFont),
+        headlineLarge = baseTypography.headlineLarge.copy(fontFamily = EditorialFont),
+        headlineMedium = baseTypography.headlineMedium.copy(fontFamily = EditorialFont),
+        headlineSmall = baseTypography.headlineSmall.copy(fontFamily = EditorialFont),
+        titleLarge = baseTypography.titleLarge.copy(fontFamily = EditorialFont),
+        titleMedium = baseTypography.titleMedium.copy(fontFamily = InterfaceFont),
+        titleSmall = baseTypography.titleSmall.copy(fontFamily = InterfaceFont),
+        bodyLarge = baseTypography.bodyLarge.copy(fontFamily = InterfaceFont),
+        bodyMedium = baseTypography.bodyMedium.copy(fontFamily = InterfaceFont),
+        bodySmall = baseTypography.bodySmall.copy(fontFamily = InterfaceFont),
+        labelLarge = baseTypography.labelLarge.copy(fontFamily = InterfaceFont),
+        labelMedium = baseTypography.labelMedium.copy(fontFamily = InterfaceFont),
+        labelSmall = baseTypography.labelSmall.copy(fontFamily = InterfaceFont)
+    )
+
+    MaterialTheme(colorScheme = scheme, typography = appTypography) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onBackground
+        ) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                // Em janelas menores, a navegação vira uma barra compacta e libera espaço aos livros.
+                val compactSidebar = maxWidth < 1020.dp
+                Row(
+                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+                ) {
+                    Sidebar(
+                        page = page,
+                        openTabs = tabs.size,
+                        onPageChange = onPageChange,
+                        compact = compactSidebar
+                    )
+                    Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
+
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        if (page == AppPage.READER) {
+                            ReaderHeader(
+                                books = allBooks,
+                                tabs = tabs,
+                                activeTabId = activeTabId,
+                                browserReady = browserReady,
+                                onActivateTab = onActivateTab,
+                                onCloseTab = onCloseTab,
+                                onBack = onBack,
+                                onForward = onForward,
+                                onReload = onReload,
+                                onFind = onFind,
+                                onFindNext = onFindNext,
+                                onFindPrevious = onFindPrevious,
+                                onClearFind = onClearFind,
+                                onToggleWindowMaximize = onToggleWindowMaximize
+                            )
+                        }
+
+                        // SwingPanel é nativo AWT; mantemos a mesma instância ao redimensionar a janela.
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            when (page) {
+                                AppPage.LIBRARY -> LibraryScreen(
+                                    officialBooks = officialBooks,
+                                    onOpenBook = onOpenBook,
+                                    onOpenOfficialCatalogue = onOpenOfficialCatalogue,
+                                    onOpenOfficialPage = onOpenOfficialPage
+                                )
+                                AppPage.SETTINGS -> SettingsScreen(
+                                    settings = settings,
+                                    onSave = onSaveSettings,
+                                    onClearSession = onClearSession
+                                )
+                                AppPage.READER -> {
+                                    if (browserReady && browserError == null && tabs.isNotEmpty()) {
+                                        SwingPanel(
+                                            factory = { browserPanel },
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    } else {
+                                        ReaderPlaceholder(
+                                            browserReady = browserReady,
+                                            browserError = browserError,
+                                            hasTabs = tabs.isNotEmpty(),
+                                            onBackToLibrary = { onPageChange(AppPage.LIBRARY) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (notice != null) {
+            AlertDialog(
+                onDismissRequest = onCloseNotice,
+                title = { Text("Atenção") },
+                text = { Text(notice) },
+                confirmButton = { TextButton(onClick = onCloseNotice) { Text("Fechar") } }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReaderPlaceholder(
+    browserReady: Boolean,
+    browserError: String?,
+    hasTabs: Boolean,
+    onBackToLibrary: () -> Unit
+) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(28.dp)) {
+            Text(
+                when {
+                    browserError != null -> "Não foi possível iniciar o leitor"
+                    !browserReady -> "Preparando a leitura…"
+                    else -> "Nenhum livro aberto"
+                },
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (browserError != null) "Confira sua conexão e tente abrir o leitor novamente."
+                else if (!browserReady) "Estamos preparando seus livros."
+                else "Abra um livro na biblioteca para começar.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 14.sp
+            )
+            if (!hasTabs) {
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = onBackToLibrary) { Text("Ir para a biblioteca") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Sidebar(
+    page: AppPage,
+    openTabs: Int,
+    onPageChange: (AppPage) -> Unit,
+    compact: Boolean
+) {
+    Column(
+        Modifier.width(if (compact) 72.dp else 236.dp).fillMaxHeight()
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = if (compact) 8.dp else 17.dp, vertical = 20.dp)
+    ) {
+        if (compact) {
+            BrandEmblem(modifier = Modifier.size(48.dp).align(Alignment.CenterHorizontally))
+            Spacer(Modifier.height(27.dp))
+            SidebarItem("library", "Biblioteca", page == AppPage.LIBRARY, compact = true) {
+                onPageChange(AppPage.LIBRARY)
+            }
+            SidebarItem("reader", "Leitor", page == AppPage.READER, if (openTabs > 0) openTabs.toString() else null, compact = true) {
+                onPageChange(AppPage.READER)
+            }
+            Spacer(Modifier.weight(1f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(Modifier.height(12.dp))
+            SidebarItem("settings", "Configurações", page == AppPage.SETTINGS, compact = true) {
+                onPageChange(AppPage.SETTINGS)
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BrandEmblem(modifier = Modifier.size(58.dp))
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text("TORMENTA", color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+                    Text("LIVROS", color = MaterialTheme.colorScheme.secondary, fontSize = 12.sp, letterSpacing = 2.2.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(3.dp))
+                    Text("ACERVO DE TANNÁ-TOH", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, letterSpacing = 0.45.sp)
+                }
+            }
+            Spacer(Modifier.height(34.dp))
+            Text("SUA BIBLIOTECA", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, letterSpacing = 1.7.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(13.dp))
+            SidebarItem("library", "Biblioteca", page == AppPage.LIBRARY) { onPageChange(AppPage.LIBRARY) }
+            SidebarItem("reader", "Leitor", page == AppPage.READER, if (openTabs > 0) openTabs.toString() else null) { onPageChange(AppPage.READER) }
+            Spacer(Modifier.weight(1f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(Modifier.height(13.dp))
+            SidebarItem("settings", "Configurações", page == AppPage.SETTINGS) { onPageChange(AppPage.SETTINGS) }
+        }
+    }
+}
+
+@Composable
+private fun SidebarItem(
+    icon: String,
+    title: String,
+    selected: Boolean,
+    trailing: String? = null,
+    compact: Boolean = false,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable(onClick = onClick),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        if (compact) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                AppGlyph(icon, if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    when (title) {
+                        "Biblioteca" -> "Acervo"
+                        "Configurações" -> "Ajustes"
+                        else -> title
+                    },
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 9.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                if (trailing != null) {
+                    Surface(color = MaterialTheme.colorScheme.primary, contentColor = Color.White, shape = RoundedCornerShape(20.dp)) {
+                        Text(trailing, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp))
+                    }
+                }
+            }
+        } else {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 13.dp),
+                horizontalArrangement = Arrangement.Start,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AppGlyph(icon, if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(13.dp))
+                Text(
+                    title,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    modifier = Modifier.weight(1f)
+                )
+                if (trailing != null) {
+                    Surface(color = MaterialTheme.colorScheme.primary, contentColor = Color.White, shape = RoundedCornerShape(20.dp)) {
+                        Text(trailing, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryScreen(
+    officialBooks: List<Book>,
+    onOpenBook: (Book) -> Unit,
+    onOpenOfficialCatalogue: () -> Unit,
+    onOpenOfficialPage: (String) -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("Todos") }
+    var detailsBook by remember { mutableStateOf<Book?>(null) }
+    val gridState = rememberLazyGridState()
+
+    val visibleBooks = officialBooks.filter { it.hasReaderUrl }
+    val categories = listOf("Todos") + visibleBooks.map { it.category }.distinct().sorted()
+    val filtered = visibleBooks.filter { book ->
+        (selectedCategory == "Todos" || book.category == selectedCategory) &&
+            listOf(book.title, book.category, book.description, book.authors).any { it.contains(query, true) }
+    }
+
+    LaunchedEffect(selectedCategory, query) {
+        gridState.scrollToItem(0)
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxWidth < 760.dp
+        val veryCompact = maxWidth < 480.dp
+        val shortWindow = maxHeight < 680.dp
+        val cardMinWidth = when {
+            maxWidth < 520.dp -> 164.dp
+            maxWidth < 900.dp -> 184.dp
+            else -> 204.dp
+        }
+
+        Column(
+            Modifier.fillMaxSize().padding(
+                horizontal = if (compact) 16.dp else 28.dp,
+                vertical = when {
+                    shortWindow -> 9.dp
+                    compact -> 14.dp
+                    else -> 22.dp
+                }
+            )
+        ) {
+            // Cabeçalho compacto, deixando a maior área possível para as capas.
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
+                    .background(Brush.horizontalGradient(listOf(Color(0xFF28191E), Color(0xFF542A33), Color(0xFF342027))))
+                    .padding(
+                        horizontal = if (veryCompact) 15.dp else 23.dp,
+                        vertical = when {
+                            shortWindow -> 10.dp
+                            veryCompact -> 13.dp
+                            else -> 17.dp
+                        }
+                    )
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "ACERVO DE TANNÁ-TOH",
+                            color = Color(0xFFE1C58F),
+                            fontSize = 10.sp,
+                            letterSpacing = 1.65.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "Biblioteca de Arton",
+                            color = Color(0xFFFFF8F0),
+                            fontFamily = EditorialFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = if (veryCompact) 22.sp else 27.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            "O conhecimento de Tormenta20 reunido em um só lugar.",
+                            color = Color(0xFFE8D9D4),
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(visibleBooks.size.toString(), color = Color(0xFFFFF8F0), fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                        Text("LIVROS", color = Color(0xFFE1C58F), fontSize = 9.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(when {
+                shortWindow -> 9.dp
+                compact -> 16.dp
+                else -> 22.dp
+            }))
+
+            if (compact) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            "Acervo principal",
+                            style = MaterialTheme.typography.headlineSmall.copy(fontFamily = EditorialFont),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            "Encontre uma publicação ou retome sua leitura.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            placeholder = { Text("Buscar por título, autor ou categoria…", fontSize = 12.sp) },
+                            leadingIcon = { AppGlyph("search", MaterialTheme.colorScheme.onSurfaceVariant) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f).widthIn(min = 100.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                        if (!veryCompact) {
+                            TextButton(onClick = onOpenOfficialCatalogue, contentPadding = PaddingValues(horizontal = 9.dp)) {
+                                Text("Catálogo", fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    if (veryCompact) {
+                        TextButton(
+                            onClick = onOpenOfficialCatalogue,
+                            modifier = Modifier.align(Alignment.End),
+                            contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp)
+                        ) { Text("Abrir catálogo oficial", fontSize = 11.sp) }
+                    }
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Acervo principal",
+                            style = MaterialTheme.typography.headlineSmall.copy(fontFamily = EditorialFont),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            "Encontre uma publicação ou retome sua leitura.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 13.sp
+                        )
+                    }
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = { Text("Buscar por título, autor ou categoria…", fontSize = 12.sp) },
+                        leadingIcon = { AppGlyph("search", MaterialTheme.colorScheme.onSurfaceVariant) },
+                        singleLine = true,
+                        modifier = Modifier.widthIn(min = 220.dp, max = 330.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    TextButton(onClick = onOpenOfficialCatalogue) {
+                        Text("Catálogo oficial", fontSize = 12.sp)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(if (shortWindow) 7.dp else 12.dp))
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                categories.forEach { category ->
+                    FilterChip(
+                        selected = category == selectedCategory,
+                        onClick = { selectedCategory = category },
+                        label = { Text(category, fontSize = 11.sp) }
+                    )
+                }
+            }
+            Spacer(Modifier.height(if (shortWindow) 6.dp else 11.dp))
+
+            if (filtered.isEmpty()) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text(
+                            "Nenhum livro encontrado",
+                            style = MaterialTheme.typography.titleLarge.copy(fontFamily = EditorialFont),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            "Tente outro termo ou escolha uma categoria diferente.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            } else {
+                LazyVerticalGrid(
+                    state = gridState,
+                    columns = GridCells.Adaptive(minSize = cardMinWidth),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(bottom = 26.dp, top = 3.dp, start = 1.dp, end = 1.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 11.dp else 15.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (compact) 13.dp else 17.dp)
+                ) {
+                    items(filtered, key = { it.id }) { book ->
+                        BookCard(
+                            book = book,
+                            onDetails = { detailsBook = book },
+                            onOpen = { onOpenBook(book) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    detailsBook?.let { book ->
+        BookDetailsDialog(
+            book = book,
+            onDismiss = { detailsBook = null },
+            onOpen = {
+                detailsBook = null
+                onOpenBook(book)
+            },
+            onOpenOfficialPage = onOpenOfficialPage
+        )
+    }
+}
+
+@Composable
+private fun BookCard(
+    book: Book,
+    onDetails: () -> Unit,
+    onOpen: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(15.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column {
+            Box(
+                Modifier.fillMaxWidth().aspectRatio(0.735f)
+                    .background(Brush.verticalGradient(listOf(Color(0xFF35282D), Color(0xFF1A171A))))
+            ) {
+                val image = rememberAsset(book.coverAsset)
+                if (image != null) {
+                    Image(
+                        bitmap = image,
+                        contentDescription = "Capa: ${book.title}",
+                        modifier = Modifier.fillMaxSize().padding(5.dp).clip(RoundedCornerShape(7.dp)),
+                        contentScale = ContentScale.Fit
+                    )
+                } else {
+                    Column(
+                        Modifier.fillMaxSize().padding(13.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        BrandEmblem(modifier = Modifier.size(58.dp), alpha = 0.84f)
+                        Spacer(Modifier.height(10.dp))
+                        Text(book.coverLabel.uppercase(), color = Color(0xFFF2E6D4), fontFamily = EditorialFont, fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 0.7.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(5.dp))
+                        Text("TORMENTA20", color = Color(0xFFE2C58F), fontSize = 9.sp, letterSpacing = 1.6.sp)
+                    }
+                }
+                if (book.id == "livro-base") {
+                    Surface(
+                        modifier = Modifier.align(Alignment.TopEnd).padding(9.dp),
+                        color = Color(0xFFD4B16D),
+                        contentColor = Color(0xFF30200E),
+                        shape = RoundedCornerShape(6.dp)
+                    ) {
+                        Text(
+                            "JOGO DO ANO",
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.45.sp
+                        )
+                    }
+                }
+            }
+            Column(
+                Modifier.fillMaxWidth().height(178.dp).padding(horizontal = 12.dp, vertical = 11.dp)
+            ) {
+                Text(
+                    book.title,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontFamily = EditorialFont,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                    lineHeight = 19.sp,
+                    maxLines = 2,
+                    minLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    book.category,
+                    color = MaterialTheme.colorScheme.secondary,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(
+                        onClick = onDetails,
+                        modifier = Modifier.weight(0.88f).height(36.dp),
+                        shape = RoundedCornerShape(9.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                    ) {
+                        Text("Detalhes", fontSize = 11.sp, maxLines = 1)
+                    }
+                    Button(
+                        onClick = onOpen,
+                        modifier = Modifier.weight(1.12f).height(36.dp),
+                        shape = RoundedCornerShape(9.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                    ) {
+                        Text("Abrir livro", fontSize = 11.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BookDetailsDialog(
+    book: Book,
+    onDismiss: () -> Unit,
+    onOpen: () -> Unit,
+    onOpenOfficialPage: (String) -> Unit
+) {
+    val cover = rememberAsset(book.coverAsset)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(book.title, color = MaterialTheme.colorScheme.onSurface, fontFamily = EditorialFont, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier.widthIn(min = 280.dp, max = 500.dp).heightIn(max = 470.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(11.dp)
+            ) {
+                if (cover != null) {
+                    Image(
+                        bitmap = cover,
+                        contentDescription = "Capa: ${book.title}",
+                        modifier = Modifier.heightIn(max = 215.dp).fillMaxWidth(),
+                        contentScale = ContentScale.Fit
+                    )
+                }
+                Text(book.category, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                if (book.editionInfo.isNotBlank()) {
+                    Text(
+                        book.editionInfo,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+                Text(book.description.ifBlank { "Publicação do acervo Tormenta20." }, color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, lineHeight = 21.sp)
+                if (book.authors.isNotBlank()) {
+                    Text("Autores: ${book.authors}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 18.sp)
+                }
+                Text("Disponível para leitura neste aplicativo.", color = MaterialTheme.colorScheme.tertiary, fontSize = 12.sp)
+            }
+        },
+        confirmButton = {
+            Button(onClick = onOpen) { Text("Abrir livro") }
+        },
+        dismissButton = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (book.officialPageUrl.isNotBlank()) {
+                    TextButton(onClick = { onOpenOfficialPage(book.officialPageUrl) }) { Text("Página da editora") }
+                }
+                TextButton(onClick = onDismiss) { Text("Fechar") }
+            }
+        }
+    )
+}
+
+@Composable
+private fun ReaderHeader(
+    books: List<Book>,
+    tabs: List<SavedBrowserTab>,
+    activeTabId: String?,
+    browserReady: Boolean,
+    onActivateTab: (String) -> Unit,
+    onCloseTab: (String) -> Unit,
+    onBack: () -> Unit,
+    onForward: () -> Unit,
+    onReload: () -> Unit,
+    onFind: (String, Boolean) -> Unit,
+    onFindNext: (String, Boolean) -> Unit,
+    onFindPrevious: (String, Boolean) -> Unit,
+    onClearFind: () -> Unit,
+    onToggleWindowMaximize: () -> Unit
+) {
+    val bookById = books.associateBy { it.id }
+    var query by remember { mutableStateOf("") }
+    var matchCase by remember { mutableStateOf(false) }
+
+    Column(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            tabs.forEach { tab ->
+                val bookName = bookById[tab.bookId]?.title ?: "Livro removido"
+                Surface(
+                    color = if (tab.id == activeTabId) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = if (tab.id == activeTabId) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    shape = RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp),
+                    modifier = Modifier.padding(end = 5.dp)
+                ) {
+                    Row(
+                        Modifier.padding(start = 11.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            bookName,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            modifier = Modifier.clickable { onActivateTab(tab.id) }.padding(vertical = 5.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        TextButton(
+                            onClick = { onCloseTab(tab.id) },
+                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
+                            modifier = Modifier.height(27.dp)
+                        ) { Text("×", fontSize = 15.sp) }
+                    }
+                }
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Spacer(Modifier.height(8.dp))
+        val canRead = browserReady && activeTabId != null
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            OutlinedButton(onClick = onBack, enabled = canRead, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("←") }
+            OutlinedButton(onClick = onForward, enabled = canRead, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("→") }
+            OutlinedButton(onClick = onReload, enabled = canRead, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("↻") }
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                enabled = canRead,
+                placeholder = { Text("Pesquisar neste livro", fontSize = 13.sp) },
+                singleLine = true,
+                modifier = Modifier.widthIn(min = 160.dp, max = 280.dp).heightIn(min = 46.dp),
+                shape = RoundedCornerShape(10.dp)
+            )
+            FilterChip(selected = matchCase, onClick = { matchCase = !matchCase }, label = { Text("Aa") })
+            Button(enabled = canRead && query.isNotBlank(), onClick = { onFind(query, matchCase) }) { Text("Buscar") }
+            OutlinedButton(enabled = canRead && query.isNotBlank(), onClick = { onFindNext(query, matchCase) }) { Text("Próximo") }
+            OutlinedButton(enabled = canRead && query.isNotBlank(), onClick = { onFindPrevious(query, matchCase) }) { Text("Anterior") }
+            TextButton(enabled = canRead, onClick = { query = ""; onClearFind() }) { Text("Limpar") }
+            TextButton(onClick = onToggleWindowMaximize) { Text("Maximizar / restaurar") }
+        }
+        if (!browserReady) {
+            Text("Preparando a leitura…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun SettingsScreen(
+    settings: AppSettings,
+    onSave: (AppSettings) -> Unit,
+    onClearSession: () -> Unit
+) {
+    var confirmClearSession by remember { mutableStateOf(false) }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val narrow = maxWidth < 620.dp
+        Column(
+            Modifier.fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = if (narrow) 14.dp else 34.dp, vertical = if (narrow) 14.dp else 28.dp)
+        ) {
+            Text(
+                "Configurações",
+                style = MaterialTheme.typography.headlineMedium.copy(fontFamily = EditorialFont),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Text("Preferências de leitura e aparência.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
+            Spacer(Modifier.height(22.dp))
+
+            Card(Modifier.widthIn(max = 820.dp).fillMaxWidth()) {
+                Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Text("Aparência", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    Text("Escolha como a Biblioteca de Arton aparece.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FilterChip(
+                            selected = settings.darkTheme,
+                            onClick = { onSave(settings.copy(darkTheme = true)) },
+                            label = { Text("Tema escuro") }
+                        )
+                        FilterChip(
+                            selected = !settings.darkTheme,
+                            onClick = { onSave(settings.copy(darkTheme = false)) },
+                            label = { Text("Tema claro") }
+                        )
+                    }
+                    HorizontalDivider()
+                    if (narrow) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Continuar de onde parei", fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+                            Text("Ao abrir o aplicativo, restaura os livros que estavam em suas abas.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                            Switch(checked = settings.restoreSession, onCheckedChange = { onSave(settings.copy(restoreSession = it)) })
+                        }
+                    } else Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Continuar de onde parei", fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+                            Spacer(Modifier.height(3.dp))
+                            Text("Ao abrir o aplicativo, restaura os livros que estavam em suas abas.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                        }
+                        Switch(checked = settings.restoreSession, onCheckedChange = { onSave(settings.copy(restoreSession = it)) })
+                    }
+                    HorizontalDivider()
+                    if (narrow) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Limpar sessão de leitura", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                            Text("Fecha as abas salvas neste computador.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                            OutlinedButton(onClick = { confirmClearSession = true }) { Text("Limpar sessão") }
+                        }
+                    } else Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Limpar sessão de leitura", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                            Text("Fecha as abas salvas neste computador.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                        }
+                        OutlinedButton(onClick = { confirmClearSession = true }) { Text("Limpar sessão") }
+                    }
+                }
+            }
+        }
+    }
+
+    if (confirmClearSession) {
+        AlertDialog(
+            onDismissRequest = { confirmClearSession = false },
+            title = { Text("Limpar a sessão de leitura?") },
+            text = { Text("As abas salvas serão fechadas. O catálogo de livros não será alterado.") },
+            confirmButton = {
+                Button(onClick = {
+                    onClearSession()
+                    confirmClearSession = false
+                }) { Text("Limpar sessão") }
+            },
+            dismissButton = { TextButton(onClick = { confirmClearSession = false }) { Text("Cancelar") }
+            }
+        )
+    }
+}

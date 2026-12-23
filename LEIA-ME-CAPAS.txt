@@ -1,0 +1,17 @@
+TORMENTA LIVROS — CAPAS ORGANIZADAS
+
+Este é o projeto completo, com as três capas enviadas já incluídas.
+Não é necessário copiar imagens manualmente nem aplicar outro patch.
+
+1. Extraia a pasta TormentaLivros.
+2. Abra essa pasta no Android Studio/IntelliJ como projeto Gradle.
+3. Aguarde a sincronização do Gradle.
+4. Execute executar.bat ou a configuração desktop do IDE.
+
+As três imagens foram convertidas de WebP para PNG verdadeiro e estão nas pastas
+composeResources/files/assets/covers e resources/assets/covers.
+Consulte docs/CAPAS-ORGANIZADAS.md para detalhes.
+
+Se o projeto já estiver aberto no IDE, substitua a pasta do projeto pela pasta
+TormentaLivros deste pacote ou use uma pasta nova para evitar misturar arquivos
+de versões diferentes.

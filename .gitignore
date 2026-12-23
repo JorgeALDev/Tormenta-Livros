@@ -1,0 +1,30 @@
+.gradle/
+.kotlin/
+.idea/*
+!.idea/runConfigurations/
+.idea/runConfigurations/*
+!.idea/runConfigurations/Executar_Tormenta_Livros.xml
+!.idea/runConfigurations/Gerar_Instalador_EXE.xml
+**/build/
+out/
+.DS_Store
+Thumbs.db
+*.iml
+local.properties
+*.log
+
+# Cópia de recursos gerada pelo Gradle a partir de composeResources; não versionar duplicatas.
+desktop/src/desktopMain/resources/assets/
+
+# Dados privados e arquivos de leitura.
+*.pdf
+my-books.json
+books.json
+session.json
+settings.json
+
+# Pacotes e instaladores gerados localmente.
+*.zip
+*.rar
+*.exe
+*.msi

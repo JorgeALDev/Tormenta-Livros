@@ -1,0 +1,28 @@
+FERRAMENTAS TEMPORARIAS — TORMENTA LIVROS
+
+1. Extraia a pasta Ferramentas-Publicacao diretamente dentro da raiz do projeto
+   TORMENTA 20 LIVROS (a mesma pasta que contém settings.gradle.kts e gradlew.bat).
+
+2. Abra o PowerShell na raiz TORMENTA 20 LIVROS e execute:
+
+   powershell -ExecutionPolicy Bypass -File ".\Ferramentas-Publicacao\publicar-tudo.ps1"
+
+3. O script verifica os arquivos, autentica no GitHub CLI, cria o repositório
+   público JorgeALDev/Tormenta-Livros, envia a branch main, localiza ou gera o EXE
+   e cria/atualiza a Release v1.0.0 com o instalador anexado.
+
+4. Antes de publicar, ele mostra a lista de arquivos staged. Digite PUBLICAR
+   somente depois de conferir o resumo.
+
+5. Se tudo terminar com sucesso, a pasta Ferramentas-Publicacao será removida
+   automaticamente após o encerramento do PowerShell. Se houver erro, ela será
+   preservada para permitir corrigir e tentar novamente.
+
+REQUISITOS
+- Git for Windows
+- GitHub CLI (gh); se ausente, o script tenta instalar via winget
+- Login na conta GitHub JorgeALDev
+- Gradle/JDK configurados para :desktop:packageExe (quando precisar gerar o EXE)
+
+O script adiciona /Ferramentas-Publicacao/ ao .git/info/exclude local. Assim,
+os próprios arquivos auxiliares não entram no commit nem aparecem no GitHub.
