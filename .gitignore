@@ -28,3 +28,18 @@ settings.json
 *.rar
 *.exe
 *.msi
+
+# Recursos gerados pelo Gradle
+desktop/src/desktopMain/resources/assets/
+
+# Capas e identidade visual de terceiros
+desktop/src/desktopMain/composeResources/files/assets/branding/*
+!desktop/src/desktopMain/composeResources/files/assets/branding/.gitkeep
+
+desktop/src/desktopMain/composeResources/files/assets/covers/*
+!desktop/src/desktopMain/composeResources/files/assets/covers/.gitkeep
+
+# Ferramentas temporárias de publicação
+/Ferramentas-Publicacao/
+/publicar-github.ps1
+/publicar-release.ps1
