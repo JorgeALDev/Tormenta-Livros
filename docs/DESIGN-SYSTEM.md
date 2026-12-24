@@ -29,7 +29,7 @@ A seleção usa vinho; dourado fica reservado para ênfase, pequenos rótulos e 
 
 - **Noto Sans**: texto de interface, busca, botões, categorias e metadados.
 - **Noto Serif Display**: títulos de página, títulos dos cartões e cabeçalhos de detalhes.
-- Os arquivos TTF versionados ficam em `desktop/src/desktopMain/composeResources/files/assets/fonts/`. O Gradle sincroniza automaticamente essa pasta para `desktop/src/desktopMain/resources/assets/` antes de `desktopProcessResources`, disponibilizando as fontes no classpath JVM. A pasta `resources/assets/` é uma cópia gerada e ignorada pelo Git; `COPIAR-RECURSOS.bat` continua disponível para conferência manual.
+- Os arquivos TTF versionados ficam em `desktop/src/desktopMain/composeResources/files/assets/fonts/`. O Gradle sincroniza automaticamente essa pasta para `desktop/src/desktopMain/resources/assets/` antes de `desktopProcessResources`, disponibilizando as fontes no classpath JVM. A pasta `resources/assets/` é uma cópia gerada e ignorada pelo Git.
 - As fontes são distribuídas sob SIL Open Font License 1.1. Consulte `desktop/src/desktopMain/composeResources/files/assets/fonts/OFL-NOTO.txt`.
 
 ## Biblioteca e cartões
@@ -58,3 +58,10 @@ Os poucos ícones de navegação são vetores desenhados em Compose Canvas, sem 
 - [Compose Multiplatform — Recursos e fontes](https://kotlinlang.org/docs/multiplatform/compose-multiplatform-resources-usage.html): formatos de fontes suportados e uso de fontes locais.
 - [Compose Multiplatform — Distribuições nativas](https://kotlinlang.org/docs/multiplatform/compose-native-distribution.html): recursos JVM empacotados no classpath.
 - [Noto Fonts — Licença e uso](https://notofonts.github.io/noto-docs/website/use/): famílias Noto sob OFL.
+
+
+## Leitor
+
+O leitor utiliza uma barra fina do próprio aplicativo para abas, Biblioteca, modo foco, tela cheia e escolha do segundo livro. Os controles redundantes de voltar, avançar, recarregar e pesquisa interna foram removidos da barra do aplicativo; a navegação de páginas, zoom e miniaturas permanece no AnyFlip.
+
+A área externa do navegador utiliza grafite para harmonizar publicações com modelos diferentes. O HTML interno permanece sob controle do publicador, portanto diferenças de toolbar e fundo podem existir entre livros. O modo foco esconde a barra lateral, mas conserva as abas para trocar de publicação.

@@ -77,6 +77,7 @@ kotlin {
                 implementation(compose.material3)
                 implementation(compose.ui)
                 implementation(compose.desktop.common)
+                implementation(project(":shared"))
                 implementation("me.friwi:jcefmaven:152.0.6")
                 implementation("org.sejda.imageio:webp-imageio:0.1.6")
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
@@ -104,7 +105,7 @@ compose.desktop {
                 org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi
             )
             packageName = "Tormenta Livros"
-            packageVersion = "1.0.0"
+            packageVersion = "1.2.0"
             description = "Biblioteca digital de leitura para Tormenta20"
             vendor = "Projeto comunitário independente"
             modules("java.desktop", "java.logging", "java.naming", "jdk.unsupported")
@@ -120,8 +121,23 @@ compose.desktop {
     }
 }
 
-// Mantém as artes e fontes do diretório Compose no classpath JVM usado pelo desktop.
+// Mantém o JavaScript compartilhado em uma única fonte para desktop e Android.
+val syncReaderBridgeScript by tasks.registering(Copy::class) {
+    from(rootProject.file("shared/src/commonMain/resources/anyflip-reader-bridge.js"))
+    into(layout.projectDirectory.dir("src/desktopMain/composeResources/files/assets/scripts"))
+    rename { "anyflip-reader-bridge.js" }
+}
+
+// Declara a dependência da tarefa de recursos do Compose.
+tasks.matching {
+    it.name == "copyNonXmlValueResourcesForDesktopMain"
+}.configureEach {
+    dependsOn(syncReaderBridgeScript)
+}
+
+// Mantém artes e fontes Compose no classpath JVM usado pelo desktop.
 val syncDesktopAssets by tasks.registering(Copy::class) {
+    dependsOn(syncReaderBridgeScript)
     from(layout.projectDirectory.dir("src/desktopMain/composeResources/files/assets"))
     into(layout.projectDirectory.dir("src/desktopMain/resources/assets"))
 }

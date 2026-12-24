@@ -1,28 +1,32 @@
-# Testes de responsividade — Windows
+# Matriz de responsividade Windows
 
-A interface usa breakpoints em dp (espaço efetivamente disponível), não a resolução física do monitor. O Windows pode reduzir o espaço lógico disponível quando a escala de exibição está em 125% ou 150%.
+Usar a largura e a altura efetivamente disponíveis à janela, repetindo os testes com escala do Windows em 100%, 125% e 150%.
 
-## Matriz de verificação
+| Janela | Comportamento esperado |
+|---|---|
+| 1440 × 900 | Sidebar completa, grade com várias colunas e leitura dividida habilitável. |
+| 1366 × 768 | Cartões e menus sem corte; conteúdo rolável. |
+| 1280 × 720 | Grade com menos colunas e navegação utilizável. |
+| 1180 dp ou mais | Dois leitores podem ser mostrados lado a lado. |
+| 1024 × 768 | Sidebar compacta; uma sessão de leitura visível. |
+| 800 × 600 | Grade compacta e conteúdo rolável; menu do leitor não ultrapassa a janela. |
+| 640 × 480 | Uma sessão visível; abas rolam horizontalmente; ações acessíveis pelo menu. |
 
-| Janela de teste | Cenário | Resultado esperado |
-|---|---|---|
-| 1920 × 1080 | Desktop amplo | Barra lateral completa, grade com várias colunas e cabeçalho em uma linha. |
-| 1366 × 768 | Notebook comum | Cartões sem corte, busca e filtros acessíveis e grade rolável. |
-| 1280 × 720 | Janela média | Cartões em menos colunas; busca permanece utilizável; leitor conserva os controles. |
-| 1024 × 768 | Janela estreita | Navegação compacta com rótulos, cabeçalho reorganizado e grade adaptada. |
-| 800 × 600 | Janela pequena | Uma ou duas colunas, conteúdo sem sobreposição e rolagem da biblioteca. |
-| 640 × 480 | Janela muito pequena | Navegação compacta, ações acessíveis, cabeçalho reduzido e grade com rolagem. |
+## Casos
 
-Repetir ao menos os casos 1366 × 768 e 1024 × 768 com escala do Windows em 100%, 125% e 150%. Também testar a maximização/restauração da janela e alternar entre Biblioteca, Leitor e Configurações.
+- Abrir o catálogo em cada tamanho e conferir cabeçalho, busca, filtros, cartões e rolagem.
+- Abrir várias sessões; alternar sem reiniciar os navegadores já criados.
+- Com duas sessões abertas, testar leitura dividida a partir de 1180 dp; abaixo desse limite, apenas a sessão ativa deve permanecer visível.
+- Redimensionar a janela enquanto a divisão está ativa e restaurar a largura; nenhuma aba deve ser fechada.
+- Confirmar que os controles de leitura nativos AnyFlip ficam dentro do conteúdo da publicação e continuam operáveis.
+- Confirmar que o menu do TLivros não duplica ações internas do livro e não fica cortado.
+- Testar menu de favoritos locais e anotações locais em janelas estreitas.
+- Ativar modo foco e tela cheia; confirmar que os comandos de saída continuam disponíveis.
+- Comparar fluidez no JCEF com Chrome/Edge, registrando uma e duas sessões. Não inferir melhoria de FPS sem medição.
 
 ## Critérios de aceitação
 
-- Nenhum texto, botão ou campo deve ficar cortado ou sobreposto.
-- Cada livro deve aparecer em um único cartão: capa, título, categoria e ações no mesmo contêiner.
-- A capa deve manter a proporção integral (`ContentScale.Fit`).
-- Filtros e abas podem rolar horizontalmente quando não couberem.
-- Configurações, detalhes e formulários devem rolar verticalmente quando necessário.
-- Ao alterar categoria ou busca, a grade volta ao primeiro item.
-- O leitor deve preencher a área restante, sem cobrir a barra de controles.
-
-Esta matriz é um roteiro de teste manual. Os tamanhos listados não substituem testes no Windows real com as escalas usadas pelo usuário.
+- Nenhum texto, cartão, menu ou ação do aplicativo fica cortado ou sobreposto.
+- Uma janela estreita não força duas publicações lado a lado.
+- Redimensionar a janela não destrói sessões.
+- A barra nativa do AnyFlip não é escondida nem substituída pelo TLivros.

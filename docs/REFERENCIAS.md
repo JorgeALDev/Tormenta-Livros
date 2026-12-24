@@ -20,4 +20,4 @@ A página comercial da Jambô é dinâmica. O número total de resultados inclui
 - [Noto Serif Display — detalhes e licença](https://fontsource.org/fonts/noto-serif-display/about): classificação editorial serifada e licença OFL-1.1.
 - [Noto Sans — detalhes e licença](https://fontsource.org/fonts/noto-sans/about): família sem serifa para interface e licença OFL-1.1.
 
-A direção visual está documentada em [`DESIGN-SYSTEM.md`](DESIGN-SYSTEM.md). O projeto não adiciona fundos ou ilustrações geradas por IA; usa as capas fornecidas pelo proprietário e elementos vetoriais desenhados no próprio Compose.
+A direção visual está documentada em [`DESIGN-SYSTEM.md`](DESIGN-SYSTEM.md). O projeto não adiciona fundos ou ilustrações geradas por IA. As fontes Noto e elementos vetoriais desenhados no Compose sustentam a interface; imagens locais opcionais não são incluídas no repositório público.

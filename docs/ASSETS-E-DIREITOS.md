@@ -1,22 +1,15 @@
-# Assets, marcas e direitos
+# Recursos gráficos e licenças
 
-O código original do Tormenta Livros está sob MIT. Essa licença cobre somente o código e a documentação original deste repositório.
+O projeto utiliza as fontes Noto e o aviso SIL Open Font License 1.1 em `desktop/src/desktopMain/composeResources/files/assets/fonts/`.
 
-Logotipos, símbolos, nomes, identidade visual, capas, ilustrações, textos e livros de Tormenta20 pertencem a seus respectivos titulares. A licença aberta de Tormenta20 tem escopo e condições próprios; ela não deve ser interpretada como autorização geral para republicar capas, marcas, PDFs ou a identidade visual oficial em qualquer aplicativo ou repositório.
+A identidade visual da aplicação volta a utilizar o emblema visto na versão original. O pacote de análise não continha o arquivo mestre da logo; o recurso incluído foi recuperado visualmente da captura da interface original enviada pelo mantenedor. O ícone de janela foi derivado do mesmo recurso para manter consistência visual. A pasta `branding` permanece ignorada pelo Git público, pois marcas e materiais gráficos podem ter direitos e condições de redistribuição próprios.
 
-O mantenedor declara possuir autorização específica para incluir e redistribuir os recursos gráficos que estão atualmente no diretório original `desktop/src/desktopMain/composeResources/files/assets/`. Essa declaração se limita aos arquivos efetivamente incluídos e não altera a titularidade, a licença ou as condições estabelecidas pelos respectivos titulares. Materiais novos só devem ser adicionados após confirmar autorização compatível com o uso pretendido.
+Capas, imagens e arquivos completos dos livros não fazem parte deste pacote de código-fonte. Os cartões da biblioteca podem usar recursos locais no ambiente do mantenedor; a cópia pública do projeto não depende dessas imagens para compilar.
 
-Os recursos incluídos são:
+O Gradle sincroniza os recursos em `composeResources/files/assets` para `desktop/src/desktopMain/resources/assets/` antes do processamento JVM. A segunda pasta é gerada e não deve ser editada manualmente nem versionada.
 
-- `branding/tormenta-logo.png`
-- `branding/tormenta-app.ico`
-- `covers/<id-do-livro>.png`
-- fontes Noto e respectivo aviso SIL Open Font License 1.1.
+A licença MIT cobre somente o código original deste repositório. Ela não concede direitos sobre nomes, marcas, logotipos, símbolos, projetos gráficos, capas, ilustrações, textos ou livros de Tormenta20.
 
-O Gradle copia esses recursos para `desktop/src/desktopMain/resources/assets/` durante o processamento. Essa cópia gerada fica ignorada pelo Git; a origem versionada é `composeResources`.
+O aplicativo armazena endereços e metadados do catálogo. Não incorpora PDFs nem hospeda os arquivos completos dos livros. A autorização, a disponibilidade e os termos de acesso das publicações externas são definidos pelos respectivos titulares e serviços.
 
-O aplicativo não incorpora PDFs nem arquivos completos dos livros. Os endereços dos leitores levam a páginas externas, cuja disponibilidade e conteúdo são controlados pelos respectivos serviços e publicadores. A inclusão de um endereço no catálogo não deve ser interpretada como endosso ou afiliação.
-
-Não inclua livros digitalizados, PDFs obtidos de terceiros ou imagens cuja autorização não cubra a redistribuição pública.
-
-Fontes: [Licença Aberta de Tormenta20 — Jambô](https://jamboeditora.com.br/licenca-aberta/) e [página do catálogo Tormenta20](https://jamboeditora.com.br/produto-tag/tormenta20/).
+Antes de adicionar qualquer recurso de terceiros, verifique se a licença ou autorização abrange o uso pretendido e a redistribuição correspondente. Consulte também a [Licença Aberta de Tormenta20 da Jambô](https://jamboeditora.com.br/licenca-aberta/).

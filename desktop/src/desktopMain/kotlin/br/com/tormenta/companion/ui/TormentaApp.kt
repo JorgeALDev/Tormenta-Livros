@@ -1,10 +1,12 @@
 package br.com.tormenta.companion.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -14,6 +16,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,11 +33,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.awt.SwingPanel
 import br.com.tormenta.companion.domain.model.*
 import br.com.tormenta.companion.data.local.AssetLoader
+import br.com.tormenta.companion.domain.service.BookCatalogFilter
 import javax.swing.JPanel
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
@@ -194,18 +200,23 @@ fun TormentaApp(
     notice: String?,
     page: AppPage,
     settings: AppSettings,
+    splitView: Boolean,
+    secondaryTabId: String?,
+    focusMode: Boolean,
+    isFullscreen: Boolean,
+    readerSnapshot: ReaderRuntimeSnapshot?,
+    readerAnnotations: List<ReaderAnnotation>,
+    onSaveCurrentAnnotation: (String) -> Unit,
+    onDeleteAnnotation: (String) -> Unit,
     onPageChange: (AppPage) -> Unit,
     onOpenBook: (Book) -> Unit,
     onActivateTab: (String) -> Unit,
     onCloseTab: (String) -> Unit,
-    onBack: () -> Unit,
-    onForward: () -> Unit,
-    onReload: () -> Unit,
-    onFind: (String, Boolean) -> Unit,
-    onFindNext: (String, Boolean) -> Unit,
-    onFindPrevious: (String, Boolean) -> Unit,
-    onClearFind: () -> Unit,
-    onToggleWindowMaximize: () -> Unit,
+    onDuplicateActiveBook: () -> Unit,
+    onSelectSecondaryTab: (String) -> Unit,
+    onToggleSplitView: () -> Unit,
+    onToggleFocusMode: () -> Unit,
+    onToggleFullscreen: () -> Unit,
     onCloseNotice: () -> Unit,
     onSaveSettings: (AppSettings) -> Unit,
     onOpenOfficialCatalogue: () -> Unit,
@@ -280,17 +291,20 @@ fun TormentaApp(
         ) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 // Em janelas menores, a navegação vira uma barra compacta e libera espaço aos livros.
-                val compactSidebar = maxWidth < 1020.dp
+                val compactSidebar = ReaderLayoutPolicy.windowSize(maxWidth.value) <= ReaderWindowSize.MEDIUM
+                val splitAllowed = ReaderLayoutPolicy.supportsSplitView(maxWidth.value, maxHeight.value)
                 Row(
                     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
                 ) {
-                    Sidebar(
-                        page = page,
-                        openTabs = tabs.size,
-                        onPageChange = onPageChange,
-                        compact = compactSidebar
-                    )
-                    Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
+                    if (page != AppPage.READER) {
+                        Sidebar(
+                            page = page,
+                            openTabs = tabs.size,
+                            onPageChange = onPageChange,
+                            compact = compactSidebar
+                        )
+                        Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
+                    }
 
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         if (page == AppPage.READER) {
@@ -299,16 +313,25 @@ fun TormentaApp(
                                 tabs = tabs,
                                 activeTabId = activeTabId,
                                 browserReady = browserReady,
+                                splitView = splitView,
+                                splitAllowed = splitAllowed,
+                                secondaryTabId = secondaryTabId,
+                                focusMode = focusMode,
+                                isFullscreen = isFullscreen,
                                 onActivateTab = onActivateTab,
                                 onCloseTab = onCloseTab,
-                                onBack = onBack,
-                                onForward = onForward,
-                                onReload = onReload,
-                                onFind = onFind,
-                                onFindNext = onFindNext,
-                                onFindPrevious = onFindPrevious,
-                                onClearFind = onClearFind,
-                                onToggleWindowMaximize = onToggleWindowMaximize
+                                onDuplicateActiveBook = onDuplicateActiveBook,
+                                onSelectSecondaryTab = onSelectSecondaryTab,
+                                onToggleSplitView = onToggleSplitView,
+                                onToggleFocusMode = onToggleFocusMode,
+                                onToggleFullscreen = onToggleFullscreen,
+                                onPageChange = onPageChange,
+                                readerSnapshot = readerSnapshot,
+                                readerAnnotations = readerAnnotations,
+                                onSaveCurrentAnnotation = onSaveCurrentAnnotation,
+                                onDeleteAnnotation = onDeleteAnnotation,
+                                notice = notice,
+                                onDismissNotice = onCloseNotice
                             )
                         }
 
@@ -348,7 +371,7 @@ fun TormentaApp(
             }
         }
 
-        if (notice != null) {
+        if (notice != null && page != AppPage.READER) {
             AlertDialog(
                 onDismissRequest = onCloseNotice,
                 title = { Text("Atenção") },
@@ -400,23 +423,28 @@ private fun Sidebar(
     onPageChange: (AppPage) -> Unit,
     compact: Boolean
 ) {
+    val navigationScroll = rememberScrollState()
     Column(
         Modifier.width(if (compact) 72.dp else 236.dp).fillMaxHeight()
             .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = if (compact) 8.dp else 17.dp, vertical = 20.dp)
+            .padding(horizontal = if (compact) 8.dp else 17.dp, vertical = 16.dp)
     ) {
         if (compact) {
             BrandEmblem(modifier = Modifier.size(48.dp).align(Alignment.CenterHorizontally))
-            Spacer(Modifier.height(27.dp))
-            SidebarItem("library", "Biblioteca", page == AppPage.LIBRARY, compact = true) {
-                onPageChange(AppPage.LIBRARY)
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(navigationScroll),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Spacer(Modifier.height(18.dp))
+                SidebarItem("library", "Biblioteca", page == AppPage.LIBRARY, compact = true) {
+                    onPageChange(AppPage.LIBRARY)
+                }
+                SidebarItem("reader", "Leitor", page == AppPage.READER, if (openTabs > 0) openTabs.toString() else null, compact = true) {
+                    onPageChange(AppPage.READER)
+                }
             }
-            SidebarItem("reader", "Leitor", page == AppPage.READER, if (openTabs > 0) openTabs.toString() else null, compact = true) {
-                onPageChange(AppPage.READER)
-            }
-            Spacer(Modifier.weight(1f))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
             SidebarItem("settings", "Configurações", page == AppPage.SETTINGS, compact = true) {
                 onPageChange(AppPage.SETTINGS)
             }
@@ -431,14 +459,18 @@ private fun Sidebar(
                     Text("ACERVO DE TANNÁ-TOH", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp, letterSpacing = 0.45.sp)
                 }
             }
-            Spacer(Modifier.height(34.dp))
-            Text("SUA BIBLIOTECA", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, letterSpacing = 1.7.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(13.dp))
-            SidebarItem("library", "Biblioteca", page == AppPage.LIBRARY) { onPageChange(AppPage.LIBRARY) }
-            SidebarItem("reader", "Leitor", page == AppPage.READER, if (openTabs > 0) openTabs.toString() else null) { onPageChange(AppPage.READER) }
-            Spacer(Modifier.weight(1f))
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(navigationScroll),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Spacer(Modifier.height(24.dp))
+                Text("SUA BIBLIOTECA", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, letterSpacing = 1.7.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(5.dp))
+                SidebarItem("library", "Biblioteca", page == AppPage.LIBRARY) { onPageChange(AppPage.LIBRARY) }
+                SidebarItem("reader", "Leitor", page == AppPage.READER, if (openTabs > 0) openTabs.toString() else null) { onPageChange(AppPage.READER) }
+            }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(Modifier.height(13.dp))
+            Spacer(Modifier.height(8.dp))
             SidebarItem("settings", "Configurações", page == AppPage.SETTINGS) { onPageChange(AppPage.SETTINGS) }
         }
     }
@@ -517,16 +549,13 @@ private fun LibraryScreen(
     onOpenOfficialPage: (String) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf("Todos") }
+    var selectedCategory by remember { mutableStateOf(BookCatalogFilter.ALL_CATEGORIES) }
     var detailsBook by remember { mutableStateOf<Book?>(null) }
     val gridState = rememberLazyGridState()
 
     val visibleBooks = officialBooks.filter { it.hasReaderUrl }
-    val categories = listOf("Todos") + visibleBooks.map { it.category }.distinct().sorted()
-    val filtered = visibleBooks.filter { book ->
-        (selectedCategory == "Todos" || book.category == selectedCategory) &&
-            listOf(book.title, book.category, book.description, book.authors).any { it.contains(query, true) }
-    }
+    val categories = listOf(BookCatalogFilter.ALL_CATEGORIES) + BookCatalogFilter.categories(visibleBooks)
+    val filtered = BookCatalogFilter.filter(visibleBooks, query, selectedCategory)
 
     LaunchedEffect(selectedCategory, query) {
         gridState.scrollToItem(0)
@@ -903,35 +932,74 @@ private fun ReaderHeader(
     tabs: List<SavedBrowserTab>,
     activeTabId: String?,
     browserReady: Boolean,
+    splitView: Boolean,
+    splitAllowed: Boolean,
+    secondaryTabId: String?,
+    focusMode: Boolean,
+    isFullscreen: Boolean,
     onActivateTab: (String) -> Unit,
     onCloseTab: (String) -> Unit,
-    onBack: () -> Unit,
-    onForward: () -> Unit,
-    onReload: () -> Unit,
-    onFind: (String, Boolean) -> Unit,
-    onFindNext: (String, Boolean) -> Unit,
-    onFindPrevious: (String, Boolean) -> Unit,
-    onClearFind: () -> Unit,
-    onToggleWindowMaximize: () -> Unit
+    onDuplicateActiveBook: () -> Unit,
+    onSelectSecondaryTab: (String) -> Unit,
+    onToggleSplitView: () -> Unit,
+    onToggleFocusMode: () -> Unit,
+    onToggleFullscreen: () -> Unit,
+    onPageChange: (AppPage) -> Unit,
+    readerSnapshot: ReaderRuntimeSnapshot?,
+    readerAnnotations: List<ReaderAnnotation>,
+    onSaveCurrentAnnotation: (String) -> Unit,
+    onDeleteAnnotation: (String) -> Unit,
+    notice: String?,
+    onDismissNotice: () -> Unit
 ) {
     val bookById = books.associateBy { it.id }
-    var query by remember { mutableStateOf("") }
-    var matchCase by remember { mutableStateOf(false) }
+    val canRead = browserReady && activeTabId != null
 
     Column(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .padding(horizontal = 10.dp, vertical = 5.dp)
     ) {
+        if (notice != null) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 5.dp),
+                color = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(notice, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                    TextButton(onClick = onDismissNotice) { Text("Fechar") }
+                }
+            }
+        }
+        if (focusMode) {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Modo foco ativo", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                TextButton(onClick = onToggleFocusMode) { Text("Sair do foco") }
+            }
+        } else {
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             verticalAlignment = Alignment.CenterVertically
         ) {
             tabs.forEach { tab ->
                 val bookName = bookById[tab.bookId]?.title ?: "Livro removido"
+                val sameBookSessions = tabs.filter { it.bookId == tab.bookId }
+                val displayName = if (sameBookSessions.size > 1) {
+                    "$bookName ${sameBookSessions.indexOfFirst { it.id == tab.id } + 1}"
+                } else bookName
                 Surface(
                     color = if (tab.id == activeTabId) MaterialTheme.colorScheme.primaryContainer
+                    else if (splitView && splitAllowed && tab.id == secondaryTabId) MaterialTheme.colorScheme.secondaryContainer
                     else MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = if (tab.id == activeTabId) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    contentColor = if (tab.id == activeTabId) MaterialTheme.colorScheme.onPrimaryContainer
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
                     shape = RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp),
                     modifier = Modifier.padding(end = 5.dp)
                 ) {
@@ -940,50 +1008,302 @@ private fun ReaderHeader(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            bookName,
+                            displayName,
                             fontSize = 13.sp,
                             maxLines = 1,
                             modifier = Modifier.clickable { onActivateTab(tab.id) }.padding(vertical = 5.dp)
                         )
                         Spacer(Modifier.width(5.dp))
-                        TextButton(
-                            onClick = { onCloseTab(tab.id) },
-                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
-                            modifier = Modifier.height(27.dp)
-                        ) { Text("×", fontSize = 15.sp) }
+                        ReaderIconAction(
+                            icon = "close",
+                            tooltip = "Fechar $bookName",
+                            size = 28.dp,
+                            onClick = { onCloseTab(tab.id) }
+                        )
                     }
                 }
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Spacer(Modifier.height(8.dp))
-        val canRead = browserReady && activeTabId != null
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+        Row(
+            Modifier.fillMaxWidth().padding(top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            OutlinedButton(onClick = onBack, enabled = canRead, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("←") }
-            OutlinedButton(onClick = onForward, enabled = canRead, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("→") }
-            OutlinedButton(onClick = onReload, enabled = canRead, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("↻") }
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                enabled = canRead,
-                placeholder = { Text("Pesquisar neste livro", fontSize = 13.sp) },
-                singleLine = true,
-                modifier = Modifier.widthIn(min = 160.dp, max = 280.dp).heightIn(min = 46.dp),
-                shape = RoundedCornerShape(10.dp)
+            val status = when {
+                !browserReady -> "Preparando a leitura…"
+                readerSnapshot == null -> "Conectando ao leitor…"
+                else -> readerSnapshot.pageLabel.ifBlank { "Leitura ativa" }
+            }
+            Text(
+                status,
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-            FilterChip(selected = matchCase, onClick = { matchCase = !matchCase }, label = { Text("Aa") })
-            Button(enabled = canRead && query.isNotBlank(), onClick = { onFind(query, matchCase) }) { Text("Buscar") }
-            OutlinedButton(enabled = canRead && query.isNotBlank(), onClick = { onFindNext(query, matchCase) }) { Text("Próximo") }
-            OutlinedButton(enabled = canRead && query.isNotBlank(), onClick = { onFindPrevious(query, matchCase) }) { Text("Anterior") }
-            TextButton(enabled = canRead, onClick = { query = ""; onClearFind() }) { Text("Limpar") }
-            TextButton(onClick = onToggleWindowMaximize) { Text("Maximizar / restaurar") }
         }
-        if (!browserReady) {
-            Text("Preparando a leitura…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        ReaderAppMenu(
+            books = books,
+            tabs = tabs,
+            activeTabId = activeTabId,
+            splitView = splitView,
+            splitAllowed = splitAllowed,
+            focusMode = focusMode,
+            isFullscreen = isFullscreen,
+            snapshot = readerSnapshot,
+            annotations = readerAnnotations,
+            canRead = canRead,
+            onSaveAnnotation = onSaveCurrentAnnotation,
+            onDeleteAnnotation = onDeleteAnnotation,
+            onOpenLibrary = { onPageChange(AppPage.LIBRARY) },
+            onOpenSettings = { onPageChange(AppPage.SETTINGS) },
+            onDuplicate = onDuplicateActiveBook,
+            onSelectSecondary = onSelectSecondaryTab,
+            onToggleSplit = onToggleSplitView,
+            onToggleFocus = onToggleFocusMode,
+            onToggleFullscreen = onToggleFullscreen
+        )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ReaderIconAction(
+    icon: String,
+    tooltip: String,
+    enabled: Boolean = true,
+    selected: Boolean = false,
+    size: androidx.compose.ui.unit.Dp = 32.dp,
+    onClick: () -> Unit
+) {
+    Box(
+        Modifier.size(size)
+            .clip(CircleShape)
+            .combinedClickable(enabled = enabled, onClick = onClick)
+            .semantics { contentDescription = tooltip },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier.size(if (size < 34.dp) size - 6.dp else 32.dp).clip(CircleShape)
+                .background(
+                    when {
+                        selected -> MaterialTheme.colorScheme.primaryContainer
+                        else -> Color.Transparent
+                    }
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            ReaderGlyph(
+                name = icon,
+                tint = when {
+                    !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                    selected -> MaterialTheme.colorScheme.onPrimaryContainer
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.size(if (size < 34.dp) 15.dp else 19.dp)
+            )
+        }
+    }
+}
+
+/** Ícones vetoriais leves desenhados no Canvas; não adicionam dependência de pacote de ícones. */
+@Composable
+private fun ReaderGlyph(name: String, tint: Color, modifier: Modifier = Modifier.size(19.dp)) {
+    Canvas(modifier) {
+        val stroke = 1.8.dp.toPx()
+        val centerY = size.height / 2f
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float) {
+            drawLine(tint, Offset(x1, y1), Offset(x2, y2), strokeWidth = stroke, cap = StrokeCap.Round)
+        }
+        when (name) {
+            "close" -> {
+                line(size.width * 0.28f, size.height * 0.28f, size.width * 0.72f, size.height * 0.72f)
+                line(size.width * 0.72f, size.height * 0.28f, size.width * 0.28f, size.height * 0.72f)
+            }
+            "more" -> {
+                val radius = minOf(size.width, size.height) * 0.075f
+                listOf(0.22f, 0.50f, 0.78f).forEach { x ->
+                    drawCircle(tint, radius, Offset(size.width * x, centerY))
+                }
+            }
+            else -> drawCircle(tint, minOf(size.width, size.height) * 0.30f, Offset(size.width / 2f, centerY), style = Stroke(stroke))
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReaderAppMenu(
+    books: List<Book>,
+    tabs: List<SavedBrowserTab>,
+    activeTabId: String?,
+    splitView: Boolean,
+    splitAllowed: Boolean,
+    focusMode: Boolean,
+    isFullscreen: Boolean,
+    snapshot: ReaderRuntimeSnapshot?,
+    annotations: List<ReaderAnnotation>,
+    canRead: Boolean,
+    onSaveAnnotation: (String) -> Unit,
+    onDeleteAnnotation: (String) -> Unit,
+    onOpenLibrary: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onDuplicate: () -> Unit,
+    onSelectSecondary: (String) -> Unit,
+    onToggleSplit: () -> Unit,
+    onToggleFocus: () -> Unit,
+    onToggleFullscreen: () -> Unit
+) {
+    var activePanel by remember { mutableStateOf<ReaderAppCommand?>(null) }
+    var annotationText by remember { mutableStateOf("") }
+    val currentPage = snapshot?.currentPage
+    val otherTabs = tabs.filter { it.id != activeTabId }
+
+    Card(Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 2.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) {
+            if (activePanel == null) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                ) {
+                    ReaderAppCommand.entries.forEach { command ->
+                        val enabled = when (command) {
+                            ReaderAppCommand.DUPLICATE_SESSION -> canRead
+                            ReaderAppCommand.CHOOSE_SECONDARY -> otherTabs.isNotEmpty() && splitAllowed
+                            ReaderAppCommand.TOGGLE_SPLIT -> splitView || (otherTabs.isNotEmpty() && splitAllowed)
+                            ReaderAppCommand.ANNOTATE_PAGE -> canRead && currentPage != null
+                            ReaderAppCommand.SHOW_ANNOTATIONS -> annotations.isNotEmpty()
+                            else -> true
+                        }
+                        val label = when (command) {
+                            ReaderAppCommand.TOGGLE_SPLIT -> if (splitView) "Encerrar divisão" else ReaderAppCommand.TOGGLE_SPLIT.label
+                            ReaderAppCommand.TOGGLE_FOCUS -> if (focusMode) "Sair do foco" else ReaderAppCommand.TOGGLE_FOCUS.label
+                            ReaderAppCommand.TOGGLE_FULLSCREEN -> if (isFullscreen) "Sair da tela cheia" else ReaderAppCommand.TOGGLE_FULLSCREEN.label
+                            ReaderAppCommand.SHOW_ANNOTATIONS -> "Anotações (${annotations.size})"
+                            else -> command.label
+                        }
+                        TextButton(
+                            enabled = enabled,
+                            contentPadding = PaddingValues(horizontal = 7.dp, vertical = 3.dp),
+                            onClick = {
+                                when (command) {
+                                    ReaderAppCommand.LIBRARY -> onOpenLibrary()
+                                    ReaderAppCommand.DUPLICATE_SESSION -> onDuplicate()
+                                    ReaderAppCommand.CHOOSE_SECONDARY -> activePanel = command
+                                    ReaderAppCommand.TOGGLE_SPLIT -> onToggleSplit()
+                                    ReaderAppCommand.ANNOTATE_PAGE -> {
+                                        annotationText = ""
+                                        activePanel = command
+                                    }
+                                    ReaderAppCommand.SHOW_ANNOTATIONS -> activePanel = command
+                                    ReaderAppCommand.TOGGLE_FOCUS -> onToggleFocus()
+                                    ReaderAppCommand.TOGGLE_FULLSCREEN -> onToggleFullscreen()
+                                    ReaderAppCommand.SETTINGS -> onOpenSettings()
+                                    ReaderAppCommand.ABOUT -> activePanel = command
+                                }
+                            }
+                        ) {
+                            Text(label, fontSize = 11.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
+
+            if (activePanel != null) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        when (activePanel) {
+                            ReaderAppCommand.CHOOSE_SECONDARY -> "Escolher segundo livro"
+                            ReaderAppCommand.ANNOTATE_PAGE -> "Anotação da página ${snapshot?.pageLabel ?: currentPage ?: ""}"
+                            ReaderAppCommand.SHOW_ANNOTATIONS -> "Anotações deste livro"
+                            ReaderAppCommand.ABOUT -> "Sobre o Tormenta Livros"
+                            else -> "Comandos do aplicativo"
+                        },
+                        modifier = Modifier.weight(1f),
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp
+                    )
+                    TextButton(onClick = { activePanel = null }) { Text("Fechar painel") }
+                }
+                when (activePanel) {
+                    ReaderAppCommand.CHOOSE_SECONDARY -> {
+                        Column(
+                            Modifier.fillMaxWidth().heightIn(max = 150.dp).verticalScroll(rememberScrollState())
+                        ) {
+                            otherTabs.forEach { tab ->
+                                val title = books.firstOrNull { it.id == tab.bookId }?.title ?: "Livro removido"
+                                TextButton(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = { onSelectSecondary(tab.id); activePanel = null }
+                                ) { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            }
+                        }
+                    }
+                    ReaderAppCommand.ANNOTATE_PAGE -> {
+                        Column(
+                            Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = annotationText,
+                                onValueChange = { annotationText = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                minLines = 2,
+                                maxLines = 4,
+                                placeholder = { Text("Escreva sua anotação") }
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    enabled = annotationText.isNotBlank(),
+                                    onClick = {
+                                        onSaveAnnotation(annotationText)
+                                        activePanel = null
+                                    }
+                                ) { Text("Salvar anotação") }
+                                TextButton(onClick = { activePanel = null }) { Text("Cancelar") }
+                            }
+                        }
+                    }
+                    ReaderAppCommand.SHOW_ANNOTATIONS -> {
+                        Column(
+                            Modifier.fillMaxWidth().heightIn(max = 180.dp).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            annotations.sortedBy { it.pageNumber }.forEach { item ->
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        "Página ${item.pageLabel.ifBlank { item.pageNumber.toString() }}",
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 12.sp
+                                    )
+                                    Text(item.text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                                    Row {
+                                        TextButton(onClick = { onDeleteAnnotation(item.id) }) { Text("Excluir") }
+                                    }
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                }
+                            }
+                        }
+                    }
+                    ReaderAppCommand.ABOUT -> {
+                        Text(
+                            "Versão 1.2.0 · Biblioteca e sessões de leitura para publicações Tormenta20. " +
+                                "Os controles de leitura e a apresentação do livro pertencem ao AnyFlip.",
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    else -> Unit
+                }
+            }
         }
     }
 }

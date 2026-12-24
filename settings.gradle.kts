@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "TormentaLivros"
-include(":desktop")
+include(":shared", ":desktop", ":androidApp")

@@ -1,45 +1,51 @@
+# Gradle, Kotlin e compilação
 .gradle/
 .kotlin/
+**/build/
+out/
+
+# IDE e configurações locais
 .idea/*
 !.idea/runConfigurations/
 .idea/runConfigurations/*
 !.idea/runConfigurations/Executar_Tormenta_Livros.xml
 !.idea/runConfigurations/Gerar_Instalador_EXE.xml
-**/build/
-out/
-.DS_Store
-Thumbs.db
+!.idea/runConfigurations/Executar_Tormenta_Livros_Android.xml
+!.idea/runConfigurations/Gerar_APK_Android_Debug.xml
 *.iml
 local.properties
+
+# Sistema operacional e diagnóstico
+.DS_Store
+Thumbs.db
 *.log
+*.tmp
+*.dmp
 
-# Cópia de recursos gerada pelo Gradle a partir de composeResources; não versionar duplicatas.
-desktop/src/desktopMain/resources/assets/
-
-# Dados privados e arquivos de leitura.
-*.pdf
+# Dados locais do usuário
 my-books.json
 books.json
 session.json
 settings.json
+reader-personal-data.json
+*.pdf
 
-# Pacotes e instaladores gerados localmente.
+# Arquivos grandes gerados localmente
 *.zip
 *.rar
+*.7z
 *.exe
 *.msi
 
-# Recursos gerados pelo Gradle
+# Recursos duplicados gerados pelo Gradle
 desktop/src/desktopMain/resources/assets/
 
-# Capas e identidade visual de terceiros
+# Capas e identidade visual fora do código-fonte público.
+# As fontes Noto e a licença OFL permanecem versionadas.
 desktop/src/desktopMain/composeResources/files/assets/branding/*
 !desktop/src/desktopMain/composeResources/files/assets/branding/.gitkeep
-
 desktop/src/desktopMain/composeResources/files/assets/covers/*
 !desktop/src/desktopMain/composeResources/files/assets/covers/.gitkeep
 
-# Ferramentas temporárias de publicação
+# Ferramentas locais que não fazem parte do aplicativo
 /Ferramentas-Publicacao/
-/publicar-github.ps1
-/publicar-release.ps1

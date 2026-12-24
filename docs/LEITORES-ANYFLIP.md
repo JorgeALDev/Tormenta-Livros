@@ -39,3 +39,19 @@ Os códigos variam porque identificam contas/publicações diferentes, não por 
 - [AnyFlip FAQ](https://anyflip.com/faq/): requisitos de navegador, HTML5 e JavaScript.
 
 O aplicativo armazena apenas os endereços e metadados do catálogo. A disponibilidade e a autorização de cada publicação continuam sob responsabilidade dos respectivos titulares e da plataforma que a hospeda.
+
+
+## Padronização visual e controle do aplicativo
+
+O AnyFlip documenta modelos e configurações que podem variar por publicação. Toolbar, cores, exibição dos botões e o botão de tela cheia são configuráveis no processo de publicação. Como os links do catálogo pertencem a publicações externas e contas não administradas pelo aplicativo, o Tormenta Livros não consegue impor o mesmo template ou a mesma toolbar dentro de todos os leitores.
+
+O aplicativo padroniza a área que envolve o navegador e mantém próprios os controles de abas, sessões, modo foco, tela cheia da aplicação e leitura dividida. Navegação, zoom, pesquisa, miniaturas, sumário e os demais comandos de leitura permanecem sob responsabilidade da interface nativa do AnyFlip. O Tormenta Livros não injeta uma barra substituta nem filtra controles, identificação visual ou publicidade da publicação.
+
+A documentação do AnyFlip indica `?pageIndex=4` como exemplo de endereço para abrir diretamente uma página. Também documenta a opção **Restore Session**, configurada pelo publicador, para lembrar a página anterior. Isso não garante que todas as publicações atuais usem a opção nem que o índice atual apareça na URL enquanto o usuário navega. O Tormenta Livros, portanto, mantém vivo o `CefBrowser` de cada sessão enquanto o aplicativo está aberto, evitando destruí-lo quando o usuário troca de aba ou retorna à Biblioteca.
+
+## Referências adicionais
+
+- [AnyFlip — Flip Book Features](https://client.anyflip.com/manual/flip-book-features.html)
+- [AnyFlip — Toolbar Settings](https://client.anyflip.com/manual/template-settings-design-settings-tool-bar-settings.html)
+- [AnyFlip — Restore Session](https://client.anyflip.com/manual/template-settings-design-settings-flash-display-settings.html)
+- [AnyFlip — Customize Flipbook Settings](https://client.anyflip.com/manual/online-conversion-customize-publication.html)
