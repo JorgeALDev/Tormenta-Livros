@@ -32,8 +32,8 @@ O Gradle procura automaticamente um JDK completo 21+ nos caminhos comuns, inclui
 
 Saídas:
 
-- `desktop/build/compose/binaries/main/exe/`
-- `desktop/build/compose/binaries/main/msi/`
+- `src/desktop/build/compose/binaries/main/exe/`
+- `src/desktop/build/compose/binaries/main/msi/`
 
 O empacotamento deve ser executado no Windows. Se o Gradle não localizar `jpackage`, instale um JDK 21 completo e defina `TORMENTA_JDK_HOME` com a pasta raiz do JDK ou configure o JDK em Gradle JDK no Android Studio.
 
@@ -41,7 +41,7 @@ O empacotamento deve ser executado no Windows. Se o Gradle não localizar `jpack
 
 A instalação é por usuário e registra o aplicativo na lista de programas do Windows. A remoção é feita em **Configurações → Aplicativos → Aplicativos instalados → Tormenta Livros → Desinstalar**.
 
-O `upgradeUuid` em `desktop/build.gradle.kts` identifica o mesmo aplicativo entre versões e não deve mudar em uma atualização. A versão do pacote deve ser incrementada antes de gerar uma nova versão instalável.
+O `upgradeUuid` em `src/desktop/build.gradle.kts` identifica o mesmo aplicativo entre versões e não deve mudar em uma atualização. A versão do pacote deve ser incrementada antes de gerar uma nova versão instalável.
 
 A desinstalação preserva os dados em `%APPDATA%\TormentaLivros`. Para uma remoção completa, exclua essa pasta depois de desinstalar.
 

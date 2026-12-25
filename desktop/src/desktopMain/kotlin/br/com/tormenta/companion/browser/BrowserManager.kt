@@ -2,6 +2,7 @@ package br.com.tormenta.companion.browser
 
 import br.com.tormenta.companion.domain.model.Book
 import br.com.tormenta.companion.domain.model.ReaderRuntimeSnapshot
+import br.com.tormenta.companion.domain.model.ReaderLayoutPolicy
 import br.com.tormenta.companion.domain.service.ReaderNavigationPolicy
 import br.com.tormenta.companion.domain.service.ReaderAdPolicy
 import me.friwi.jcefmaven.CefAppBuilder
@@ -98,6 +99,22 @@ class BrowserManager(private val dataDirectory: File) {
 
     fun component(): JPanel = onEdt { host }
 
+    /** Intervalo do divisor considerando a largura mínima de cada publicação. */
+    private fun allowedDividerRange(split: JSplitPane): ClosedFloatingPointRange<Double> {
+        val scale = runCatching {
+            split.graphicsConfiguration?.defaultTransform?.scaleX ?: 1.0
+        }.getOrDefault(1.0)
+        val minimumPanePixels = (ReaderLayoutPolicy.MIN_SPLIT_PANE_WIDTH_DP * scale).toInt()
+        // A proporção de setDividerLocation é calculada sobre a largura total do JSplitPane.
+        val availableWidth = split.width.coerceAtLeast(1)
+        val minimumByWidth = (minimumPanePixels.toDouble() / availableWidth).coerceAtMost(0.5)
+        val minimumAllowed = ReaderLayoutPolicy.clampSplitProportion(0f).toDouble()
+        val maximumAllowed = ReaderLayoutPolicy.clampSplitProportion(1f).toDouble()
+        val minimum = maxOf(minimumAllowed, minimumByWidth)
+        val maximum = minOf(maximumAllowed, 1.0 - minimum)
+        return minimum..maximum
+    }
+
     fun initialize() {
         if (cefApp != null) return
 
@@ -191,13 +208,21 @@ class BrowserManager(private val dataDirectory: File) {
                 }
                 split.addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY) {
                     if (split.width > 0) {
-                        dividerProportion = (split.dividerLocation.toDouble() / split.width)
-                            .coerceIn(0.2, 0.8)
+                        val range = allowedDividerRange(split)
+                        val requested = split.dividerLocation.toDouble() / split.width
+                        val constrained = requested.coerceIn(range.start, range.endInclusive)
+                        dividerProportion = constrained
+                        if (kotlin.math.abs(requested - constrained) > 0.001) {
+                            split.setDividerLocation(constrained)
+                        }
                     }
                 }
                 host.add(split, BorderLayout.CENTER)
                 SwingUtilities.invokeLater {
-                    if (split.width > 0) split.setDividerLocation(dividerProportion)
+                    if (split.width > 0) {
+                        val range = allowedDividerRange(split)
+                        split.setDividerLocation(dividerProportion.coerceIn(range.start, range.endInclusive))
+                    }
                 }
             }
         }

@@ -10,7 +10,7 @@ Um título só deve entrar no catálogo depois de conferir:
 - se título, autores e edição estão identificados;
 - se o uso do endereço e de eventuais recursos gráficos respeita os direitos dos titulares.
 
-Os registros ficam em `shared/src/commonMain/kotlin/br/com/tormenta/companion/data/local/CatalogoInicial.kt`. Como o catálogo é independente de plataforma, a mesma lista pode ser consumida pelo desktop e por uma futura aplicação Android.
+Os registros ficam em `src/commonMain/kotlin/br/com/tormenta/companion/data/local/CatalogoInicial.kt`. Como o catálogo é independente de plataforma, a mesma lista pode ser consumida pelo desktop e por uma futura aplicação Android.
 
 ## Campos de cada publicação
 

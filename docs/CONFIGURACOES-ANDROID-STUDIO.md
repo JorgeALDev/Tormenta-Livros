@@ -1,19 +1,24 @@
-# Configurações rápidas do Android Studio
+# Configuração única do Android Studio
 
-Ao abrir o projeto e sincronizar o Gradle, duas configurações compartilhadas aparecem no seletor de execução do Android Studio.
-
-| Configuração | Ação | Tarefa Gradle |
-|---|---|---|
-| Executar Tormenta Livros | Abre o aplicativo para teste | `:desktop:run` |
-| Gerar instalador Windows (EXE) | Compila o instalador do Windows | `:desktop:packageExe` |
+O projeto disponibiliza uma configuração compartilhada: **Gerar pacote completo**. Ela executa a tarefa Gradle `:packageAll`, que gera o instalador EXE do Windows e o APK Android de desenvolvimento e reúne ambos na pasta `dist/`.
 
 ## Como usar
 
 1. Abra a pasta raiz do projeto (a que contém `settings.gradle.kts`).
-2. Aguarde a sincronização do Gradle.
-3. No seletor de configurações ao lado do botão verde Run, selecione uma das duas opções.
+2. Aguarde **File → Sync Project with Gradle Files**.
+3. No seletor de configurações ao lado do botão Run, escolha **Gerar pacote completo**.
 4. Clique em Run.
 
-A configuração de instalador deve ser executada em Windows com JDK 21 e WiX Toolset instalado.
+A configuração compartilhada está em `.idea/runConfigurations/Gerar_Pacote_Completo.xml`.
 
-Se as opções não aparecerem, execute **File → Sync Project with Gradle Files** e confira **Run → Edit Configurations**. Os arquivos compartilhados ficam em `.idea/runConfigurations`.
+## Remover configurações antigas
+
+As configurações antigas separadas de EXE e APK não são mais necessárias. Execute no PowerShell:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\windows\remover-configuracoes-antigas-android-studio.ps1
+```
+
+O script lista os itens encontrados, pede confirmação digitando `REMOVER` e faz backup fora do projeto antes de apagar as duas configurações antigas e os scripts individuais de empacotamento.
+
+Se elas ainda aparecerem na lista de configurações recentes do Android Studio, abra **Run → Edit Configurations**, selecione somente **Gerar instalador Windows (EXE)** e **Gerar APK Android (Debug)** e use o botão `-`. Não remova **Executar Tormenta Livros**, `androidApp` ou `desktop`.

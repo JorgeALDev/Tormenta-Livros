@@ -1,3 +1,6 @@
+# Artefatos finais gerados pelo projeto
+/dist/
+
 # Gradle, Kotlin e compilação
 .gradle/
 .kotlin/
@@ -8,10 +11,7 @@ out/
 .idea/*
 !.idea/runConfigurations/
 .idea/runConfigurations/*
-!.idea/runConfigurations/Executar_Tormenta_Livros.xml
-!.idea/runConfigurations/Gerar_Instalador_EXE.xml
-!.idea/runConfigurations/Executar_Tormenta_Livros_Android.xml
-!.idea/runConfigurations/Gerar_APK_Android_Debug.xml
+!.idea/runConfigurations/Gerar_Pacote_Completo.xml
 *.iml
 local.properties
 
@@ -38,14 +38,14 @@ reader-personal-data.json
 *.msi
 
 # Recursos duplicados gerados pelo Gradle
-desktop/src/desktopMain/resources/assets/
+src/desktop/src/desktopMain/resources/assets/
 
 # Capas e identidade visual fora do código-fonte público.
 # As fontes Noto e a licença OFL permanecem versionadas.
-desktop/src/desktopMain/composeResources/files/assets/branding/*
-!desktop/src/desktopMain/composeResources/files/assets/branding/.gitkeep
-desktop/src/desktopMain/composeResources/files/assets/covers/*
-!desktop/src/desktopMain/composeResources/files/assets/covers/.gitkeep
+src/desktop/src/desktopMain/composeResources/files/assets/branding/*
+!src/desktop/src/desktopMain/composeResources/files/assets/branding/.gitkeep
+src/desktop/src/desktopMain/composeResources/files/assets/covers/*
+!src/desktop/src/desktopMain/composeResources/files/assets/covers/.gitkeep
 
 # Ferramentas locais que não fazem parte do aplicativo
 /Ferramentas-Publicacao/

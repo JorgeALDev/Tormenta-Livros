@@ -3,7 +3,7 @@
 ## Verificações estáticas desta preparação
 
 - A ponte JavaScript (versão 5) foi verificada com `node --check`; as cópias `shared` e Desktop são idênticas.
-- A cópia do script nos recursos Desktop é sincronizada a partir de `shared/src/commonMain/resources/anyflip-reader-bridge.js`.
+- A cópia do script nos recursos Desktop é sincronizada a partir de `src/commonMain/resources/anyflip-reader-bridge.js`.
 - A duplicação do catálogo Desktop foi removida; o catálogo de `shared` é a fonte única e o conteúdo era idêntico antes da remoção.
 - Os pontos de entrada da ponte foram verificados para limitar comandos a restauração de página; rotinas antigas de ocultação, busca e zoom foram retiradas.
 - O catálogo contém dez URLs distintas em `https://online.anyflip.com/`; a presença dos endereços não significa que cada publicação tenha sido testada ao vivo.

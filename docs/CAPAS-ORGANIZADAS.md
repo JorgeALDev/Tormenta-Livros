@@ -1,28 +1,18 @@
-# Capas organizadas — Tormenta Livros
+# Recursos gráficos locais — Tormenta Livros
 
-As três capas enviadas foram incluídas no projeto e convertidas para PNG verdadeiro.
-Os arquivos originais tinham conteúdo WebP, apesar da extensão `.png`.
+## Capas de publicações
 
-## Arquivos adicionados
+A pasta `src/desktop/src/desktopMain/composeResources/files/assets/covers/` é a fonte das capas usadas pela Biblioteca. O pacote limpo mantém a pasta, mas não redistribui imagens de capas de livros. Elas podem ser restauradas a partir da cópia de segurança local somente quando você tiver autorização para utilizá-las.
 
-- `guia-de-npcs.png` — Guia de NPCs
-- `libertacao-de-valkaria.png` — A Libertação de Valkaria
-- `coracao-de-rubi.png` — Coração de Rubi
+A interface funciona sem capas: quando um arquivo não existe ou não pode ser carregado, o cartão apresenta o substituto textual baseado em `coverLabel`.
 
-## Onde os arquivos ficam
+## Adicionar ou restaurar uma capa
 
-As imagens estão nos dois locais:
-
-- `desktop/src/desktopMain/resources/assets/covers/` — recursos JVM carregados pelo aplicativo Windows.
-- `desktop/src/desktopMain/composeResources/files/assets/covers/` — pasta de recursos que aparece na estrutura do projeto no IDE.
-
-O `AssetLoader` do aplicativo desktop carrega pelo classpath JVM. A tarefa Gradle `syncDesktopAssets` copia automaticamente as imagens de `composeResources` para os recursos JVM antes de `desktopProcessResources`. O script `COPIAR-RECURSOS.bat` continua disponível para cópia e conferência manual.
-
-## Adicionar outra capa
-
-1. Salve a imagem na pasta `desktop/src/desktopMain/composeResources/files/assets/covers/`.
-2. Use uma extensão que corresponda ao conteúdo real do arquivo. Para PNG, o arquivo deve ser PNG verdadeiro; não basta renomear WebP para `.png`.
-3. O Gradle sincroniza a nova imagem automaticamente durante a execução/compilação. Para conferir ou copiar manualmente, execute `COPIAR-RECURSOS.bat`.
+1. Coloque a imagem autorizada em `src/desktop/src/desktopMain/composeResources/files/assets/covers/`.
+2. Use uma extensão que corresponda ao conteúdo real do arquivo. Não basta renomear WebP para `.png`.
+3. O Gradle sincroniza os recursos durante a compilação. A cópia JVM em `src/desktop/src/desktopMain/resources/assets/` é gerada automaticamente e não deve ser editada manualmente.
 4. Cadastre o caminho em `coverAsset`, por exemplo `covers/nome-da-capa.png`.
 
-As capas atuais foram verificadas quanto à existência, extensão, formato e leitura da imagem.
+## Fontes
+
+O Desktop referencia seis arquivos Noto `.ttf`. Os binários não são redistribuídos neste pacote de reorganização. Copie os arquivos originais da pasta de fontes da cópia de segurança para `src/desktop/src/desktopMain/composeResources/files/assets/fonts/`. O aviso de licença `OFL-NOTO.txt` permanece nesta pasta.

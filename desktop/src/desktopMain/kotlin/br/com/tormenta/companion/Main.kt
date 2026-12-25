@@ -1,5 +1,6 @@
 package br.com.tormenta.companion
 
+import br.com.tormenta.companion.presentation.navigation.AppDestination
 import androidx.compose.runtime.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -10,7 +11,6 @@ import androidx.compose.ui.window.rememberWindowState
 import br.com.tormenta.companion.browser.BrowserManager
 import br.com.tormenta.companion.data.local.*
 import br.com.tormenta.companion.domain.model.*
-import br.com.tormenta.companion.ui.AppPage
 import br.com.tormenta.companion.ui.TormentaApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -47,7 +47,7 @@ fun main() = application {
             } else null
         )
     }
-    var page by remember { mutableStateOf(if (tabs.isNotEmpty()) AppPage.READER else AppPage.LIBRARY) }
+    var page by remember { mutableStateOf(if (tabs.isNotEmpty()) AppDestination.READER else AppDestination.LIBRARY) }
     var browserReady by remember { mutableStateOf(false) }
     var browserError by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
@@ -66,36 +66,36 @@ fun main() = application {
     var focusMode by remember { mutableStateOf(false) }
 
     val windowState = rememberWindowState(width = 1440.dp, height = 920.dp)
-    var placementBeforeFullscreen by remember { mutableStateOf(WindowPlacement.Maximized) }
-    var isFullscreen by remember { mutableStateOf(false) }
+    var isWindowMaximized by remember {
+        mutableStateOf(windowState.placement == WindowPlacement.Maximized)
+    }
+    var maximizedByAppCommand by remember { mutableStateOf(false) }
 
-    fun exitFullscreen() {
-        if (!isFullscreen && windowState.placement != WindowPlacement.Fullscreen) return
-        isFullscreen = false
-        windowState.placement = when (placementBeforeFullscreen) {
-            WindowPlacement.Fullscreen -> WindowPlacement.Maximized
-            else -> placementBeforeFullscreen
+    /**
+     * Usa o estado Maximized normal do Windows, não o fullscreen nativo/exclusivo.
+     * Isso permite alternar para outras janelas sem prender a aplicação em uma
+     * superfície de tela cheia. O Modo foco continua responsável por ocultar
+     * os controles internos do leitor.
+     */
+    fun toggleWindowMaximize() {
+        if (windowState.placement == WindowPlacement.Maximized) {
+            windowState.placement = WindowPlacement.Floating
+            maximizedByAppCommand = false
+        } else {
+            windowState.placement = WindowPlacement.Maximized
+            maximizedByAppCommand = true
         }
     }
 
-    fun enterFullscreen() {
-        if (isFullscreen || windowState.placement == WindowPlacement.Fullscreen) return
-        placementBeforeFullscreen = windowState.placement
-        isFullscreen = true
-        windowState.placement = WindowPlacement.Fullscreen
-    }
-
-    fun toggleFullscreen() {
-        if (isFullscreen || windowState.placement == WindowPlacement.Fullscreen) exitFullscreen()
-        else enterFullscreen()
-    }
-
-    // Mantém o estado em sincronia quando o usuário usa os controles nativos do Windows.
+    // Mantém o rótulo do comando sincronizado com os botões nativos da janela.
     LaunchedEffect(windowState.placement) {
-        isFullscreen = windowState.placement == WindowPlacement.Fullscreen
+        isWindowMaximized = windowState.placement == WindowPlacement.Maximized
+        if (windowState.placement != WindowPlacement.Maximized) {
+            maximizedByAppCommand = false
+        }
     }
 
-    val visibleBrowserTabIds = if (page == AppPage.READER) {
+    val visibleBrowserTabIds = if (page == AppDestination.READER) {
         buildList {
             activeTabId?.let(::add)
             if (
@@ -128,8 +128,9 @@ fun main() = application {
             } else {
                 when (event.keyCode) {
                     KeyEvent.VK_ESCAPE -> when {
-                        isFullscreen || windowState.placement == WindowPlacement.Fullscreen -> {
-                            exitFullscreen()
+                        maximizedByAppCommand && windowState.placement == WindowPlacement.Maximized -> {
+                            windowState.placement = WindowPlacement.Floating
+                            maximizedByAppCommand = false
                             true
                         }
                         focusMode -> {
@@ -139,7 +140,7 @@ fun main() = application {
                         else -> false
                     }
                     KeyEvent.VK_F11 -> {
-                        toggleFullscreen()
+                        toggleWindowMaximize()
                         true
                     }
                     else -> false
@@ -297,7 +298,7 @@ fun main() = application {
         secondaryTabId = null
         readerSnapshots = emptyMap()
         restoredPageTabs.clear()
-        page = AppPage.LIBRARY
+        page = AppDestination.LIBRARY
     }
 
     fun createReaderSession(book: Book) {
@@ -316,7 +317,7 @@ fun main() = application {
         if (splitView) secondaryTabId = previousActive?.takeIf { it != newTab.id }
 
         sessionRepository.save(SavedSession(tabs, activeTabId, secondaryTabId, splitView))
-        page = AppPage.READER
+        page = AppDestination.READER
     }
 
     fun openBook(book: Book) {
@@ -326,7 +327,7 @@ fun main() = application {
             val previousActive = activeTabId
             if (splitView && secondaryTabId == existing.id) secondaryTabId = previousActive
             activeTabId = existing.id
-            page = AppPage.READER
+            page = AppDestination.READER
             sessionRepository.save(SavedSession(tabs, activeTabId, secondaryTabId, splitView))
             return
         }
@@ -404,7 +405,7 @@ fun main() = application {
         }
 
         sessionRepository.save(SavedSession(tabs, activeTabId, secondaryTabId, splitView))
-        if (tabs.isEmpty()) page = AppPage.LIBRARY
+        if (tabs.isEmpty()) page = AppDestination.LIBRARY
     }
 
 
@@ -433,7 +434,7 @@ fun main() = application {
             splitView = splitView,
             secondaryTabId = secondaryTabId,
             focusMode = focusMode,
-            isFullscreen = isFullscreen,
+            isWindowMaximized = isWindowMaximized,
             readerSnapshot = activeTabId?.let(readerSnapshots::get),
             readerAnnotations = activeTabId?.let { id ->
                 val bookId = tabs.firstOrNull { it.id == id }?.bookId
@@ -449,7 +450,7 @@ fun main() = application {
             onSelectSecondaryTab = ::selectSecondaryTab,
             onToggleSplitView = ::toggleSplitView,
             onToggleFocusMode = { focusMode = !focusMode },
-            onToggleFullscreen = ::toggleFullscreen,
+            onToggleWindowMaximize = ::toggleWindowMaximize,
             onCloseNotice = { notice = null },
             onSaveSettings = {
                 settings = it

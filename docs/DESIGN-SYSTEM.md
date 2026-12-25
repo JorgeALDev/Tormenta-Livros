@@ -29,8 +29,8 @@ A seleção usa vinho; dourado fica reservado para ênfase, pequenos rótulos e 
 
 - **Noto Sans**: texto de interface, busca, botões, categorias e metadados.
 - **Noto Serif Display**: títulos de página, títulos dos cartões e cabeçalhos de detalhes.
-- Os arquivos TTF versionados ficam em `desktop/src/desktopMain/composeResources/files/assets/fonts/`. O Gradle sincroniza automaticamente essa pasta para `desktop/src/desktopMain/resources/assets/` antes de `desktopProcessResources`, disponibilizando as fontes no classpath JVM. A pasta `resources/assets/` é uma cópia gerada e ignorada pelo Git.
-- As fontes são distribuídas sob SIL Open Font License 1.1. Consulte `desktop/src/desktopMain/composeResources/files/assets/fonts/OFL-NOTO.txt`.
+- Os arquivos TTF versionados ficam em `src/desktop/src/desktopMain/composeResources/files/assets/fonts/`. O Gradle sincroniza automaticamente essa pasta para `src/desktop/src/desktopMain/resources/assets/` antes de `desktopProcessResources`, disponibilizando as fontes no classpath JVM. A pasta `resources/assets/` é uma cópia gerada e ignorada pelo Git.
+- As fontes são distribuídas sob SIL Open Font License 1.1. Consulte `src/desktop/src/desktopMain/composeResources/files/assets/fonts/OFL-NOTO.txt`.
 
 ## Biblioteca e cartões
 
@@ -44,9 +44,22 @@ A seleção usa vinho; dourado fica reservado para ênfase, pequenos rótulos e 
 
 ## Navegação adaptável
 
-A barra lateral reduz para ícones quando a janela perde largura. A biblioteca reorganiza cabeçalho e busca, preserva filtros roláveis e adapta a grade. Configurações e diálogos longos usam rolagem vertical.
+A identidade, os destinos e os nomes de navegação permanecem iguais no Android e no desktop. A apresentação muda conforme o espaço disponível e o tipo de interação:
 
-Os pontos de quebra atuais são parâmetros de partida, não garantias para todas as combinações de escala do Windows. O layout usa a largura efetivamente disponível ao aplicativo, não a resolução nominal do monitor. A matriz de testes manuais está em [`TESTES-RESPONSIVIDADE-WINDOWS.md`](TESTES-RESPONSIVIDADE-WINDOWS.md).
+- No Windows, a barra lateral pode ser recolhida manualmente em janelas amplas e vira uma coluna de ícones automaticamente em janelas estreitas.
+- No Android compacto, a navegação principal fica na barra inferior; em telas mais largas, usa trilho lateral.
+- No leitor, as ações principais ficam em uma faixa curta. Comandos menos frequentes são agrupados em “Mais opções”, evitando que o menu crie várias linhas acima da publicação.
+- As abas continuam em uma faixa horizontal rolável; a quantidade de abas não aumenta a altura da barra.
+
+A biblioteca reorganiza cabeçalho e busca, preserva filtros roláveis e adapta a grade. Configurações e diálogos longos usam rolagem vertical.
+
+O layout usa a largura efetivamente disponível ao aplicativo, não a resolução nominal do monitor. Os pontos de quebra continuam sujeitos à validação em escalas diferentes. A matriz de testes manuais está em [`TESTES-RESPONSIVIDADE-WINDOWS.md`](TESTES-RESPONSIVIDADE-WINDOWS.md).
+
+## Leitura dividida
+
+Dois livros só aparecem simultaneamente quando a janela oferece pelo menos 480 dp para cada publicação, mais 6 dp para o divisor, e pelo menos 480 dp de altura. A largura mínima da janela fica, portanto, em 966 dp. Abaixo disso, o segundo livro continua aberto na sessão, mas fica temporariamente fora da área visível; ele reaparece quando a janela volta a comportar dois leitores.
+
+No desktop, o divisor começa em 50/50, respeita o mínimo de largura de cada painel e limita a proporção a 35/65–65/35. No Android, a divisão permitida usa proporção igualitária 50/50 nesta etapa. A implementação não tenta forçar dois leitores em telefones ou janelas médias.
 
 ## Ícones e ornamentos
 

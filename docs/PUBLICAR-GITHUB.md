@@ -23,10 +23,10 @@ O repositório de destino é `JorgeALDev/Tormenta-Livros`. O script preserva um 
 - Código Kotlin, Gradle Wrapper e configurações necessárias.
 - README, licença, documentação e avisos de terceiros.
 - Workflow de compilação/testes.
-- Capas, ícone, logotipo e fontes no diretório original `desktop/src/desktopMain/composeResources/files/assets/`.
+- Capas, ícone, logotipo e fontes no diretório original `src/desktop/src/desktopMain/composeResources/files/assets/`.
 - Configurações compartilhadas de execução do Android Studio.
 
-O diretório `desktop/src/desktopMain/resources/assets/` é uma cópia gerada pelo Gradle e fica ignorado para não duplicar os mesmos recursos no histórico.
+O diretório `src/desktop/src/desktopMain/resources/assets/` é uma cópia gerada pelo Gradle e fica ignorado para não duplicar os mesmos recursos no histórico.
 
 ### O que não entra no Git
 
@@ -59,7 +59,7 @@ O script cria a Release `v1.0.0` no GitHub e anexa o EXE. A Release ficará disp
 
 `https://github.com/JorgeALDev/Tormenta-Livros/releases`
 
-Para versões futuras, gere e teste o novo instalador, atualize `packageVersion` em `desktop/build.gradle.kts`, ajuste o nome/tag e as notas da Release antes da publicação.
+Para versões futuras, gere e teste o novo instalador, atualize `packageVersion` em `src/desktop/build.gradle.kts`, ajuste o nome/tag e as notas da Release antes da publicação.
 
 ## Autenticação
 

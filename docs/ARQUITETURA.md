@@ -1,17 +1,45 @@
 # Arquitetura
 
-## Módulo `shared`
+## Organização física
+
+```text
+Tormenta-Livros/
+├── src/
+│   ├── build.gradle.kts          # Módulo Gradle :shared
+│   ├── commonMain/               # Código compartilhado de produção
+│   ├── commonTest/               # Testes compartilhados
+│   ├── androidApp/               # Módulo Gradle :androidApp
+│   │   ├── build.gradle.kts
+│   │   └── src/main/              # Activity, WebView e APIs Android
+│   └── desktop/                  # Módulo Gradle :desktop
+│       ├── build.gradle.kts
+│       └── src/desktopMain/       # Compose Desktop, JCEF e APIs JVM
+├── scripts/windows/              # Atalhos opcionais de execução/empacotamento
+├── docs/
+├── gradle/
+├── build.gradle.kts
+├── settings.gradle.kts
+└── gradlew[.bat]
+```
+
+O `settings.gradle.kts` mantém os identificadores Gradle `:shared`, `:androidApp` e `:desktop`, mas aponta cada módulo para seu diretório dentro de `src/`. Assim, os códigos ficam agrupados visualmente sem perder os limites de compilação de cada módulo.
+
+## Módulo Gradle `:shared` (pasta física `src/`)
 
 Contém o código independente de plataforma, sem dependência de AWT, Swing, Compose Desktop, JCEF ou Android UI:
 
-- `domain/model`: `Book`, `AppSettings`, estado de abas/sessão, snapshots do leitor, favoritos e anotações locais.
-- `domain/repository`: contratos dos repositórios.
-- `domain/service`: regras independentes de plataforma, incluindo `DiceRoller`.
-- `data/local/CatalogoInicial`: catálogo único consumido por Desktop e Android.
+- `commonMain/domain/model`: livros, configurações, estado de abas/sessão, snapshots do leitor, favoritos e anotações locais.
+- `commonMain/domain/repository`: contratos dos repositórios.
+- `commonMain/domain/service`: regras independentes de plataforma, incluindo políticas do leitor e `DiceRoller`.
+- `commonMain/data/local`: catálogo compartilhado.
+- `commonMain/presentation`: ViewModels e estados multiplataforma.
+- `commonMain/ui`: tema, componentes Compose e partes da interface já migradas.
 
-Esse módulo é Kotlin Multiplatform, com destinos JVM e Android. Regras de domínio, catálogo e contratos de sessão são compartilhados; a apresentação e a renderização do leitor continuam específicas de cada plataforma.
+O módulo é Kotlin Multiplatform, com destinos JVM e Android. A apresentação completa ainda está em migração: as regras, o estado e alguns componentes já são comuns, mas as telas principais não foram todas unificadas nesta versão.
 
-## Módulo `desktop`
+## Módulo Gradle `:desktop` (pasta física `src/desktop/`)
+
+Responsável pela aplicação Windows/Desktop: Compose Desktop, janela, JCEF/SwingPanel, persistência JVM e integração do leitor.
 
 ### `browser`
 
@@ -39,7 +67,7 @@ Contém as telas Compose Desktop. A UI recebe estado e callbacks; não inicializ
 
 Coordena sessão, configurações, janela, modo foco, tela cheia, atalhos e visibilidade das sessões. `Esc` e `F11` são interceptados no nível AWT para funcionar mesmo quando o foco do teclado está dentro do JCEF.
 
-## Módulo `androidApp`
+## Módulo Gradle `:androidApp` (pasta física `src/androidApp/`)
 
 O aplicativo Android é um módulo separado com `com.android.application`, Compose e AndroidX WebKit:
 
@@ -61,7 +89,7 @@ Paridade significa o mesmo conjunto de recursos e regras. Não significa telas p
 
 ## Controles do leitor AnyFlip
 
-Os comandos que pertencem à publicação — virar páginas, ir a uma página, busca interna, zoom, ajuste, miniaturas, sumário, favoritos e outros controles oferecidos pelo publicador — permanecem na barra nativa do AnyFlip. O Tormenta Livros não cria controles duplicados para essas operações e não oculta a identificação, os controles nativos ou a publicidade do serviço.
+Os comandos que pertencem à publicação — virar páginas, ir a uma página, busca interna, zoom, ajuste, miniaturas, sumário, favoritos e outros controles oferecidos pelo publicador — permanecem na barra nativa do AnyFlip. O Tormenta Livros não cria controles duplicados para essas operações nem remove a identificação, os controles nativos ou o conteúdo do livro. A política de publicidade bloqueia alguns recursos de redes conhecidas e remove apenas elementos DOM explicitamente identificados como anúncios; elementos sem identificação são registrados para diagnóstico, não apagados por heurísticas de posição ou tamanho.
 
 A ponte compartilhada tem escopo limitado:
 
@@ -74,8 +102,10 @@ Não são enviados comandos de zoom, pesquisa, virar página, sumário, miniatur
 
 ## Layout adaptável
 
-- Desktop: sidebar compacta em janelas menores, catálogo em grade adaptável, abas roláveis e menu de aplicativo em uma faixa separada. A leitura dividida só exibe dois painéis quando a largura útil alcança 1180 dp; em janelas menores, um painel fica visível e a segunda sessão permanece aberta.
-- Android: navegação inferior em larguras compactas e `NavigationRail` em layouts a partir de 720 dp. A biblioteca usa grade adaptável. A leitura dividida só aparece quando o conteúdo do leitor tem pelo menos 840 dp de largura útil; abaixo disso, uma sessão fica visível por vez.
+- Desktop: a sidebar vira coluna de ícones em janelas estreitas e pode ser recolhida manualmente em janelas amplas. O menu do leitor usa uma faixa compacta com comandos secundários em menu suspenso.
+- Android: navegação inferior em larguras compactas e `NavigationRail` em layouts a partir de 720 dp. A biblioteca usa grade adaptável; o menu do leitor mantém os comandos secundários em “Mais opções”.
+- Android e desktop: a leitura dividida só aparece quando a janela oferece pelo menos 480 dp por publicação, mais o divisor central de 6 dp (mínimo de 966 dp de largura e 480 dp de altura). Abaixo disso, a segunda sessão permanece aberta em uma aba e volta a aparecer quando houver espaço.
+- No desktop, o divisor inicia em 50/50 e respeita os limites de 35/65 a 65/35, além da largura mínima dinâmica de cada painel. No Android, os dois painéis usam 50/50 nesta etapa.
 - Os pontos de quebra usam a área efetivamente disponível, portanto podem mudar com rotação, janela dividida, redimensionamento e dispositivos dobráveis.
 
 ## Gestão de memória e preservação de sessão
@@ -95,3 +125,58 @@ A otimização da ponte reduz inspeções DOM repetidas e suspende os timers de 
 - O conteúdo de cada publicação é externo e pode variar por template ou atualização do serviço.
 - Busca interna e zoom são responsabilidade do AnyFlip; o TLivros não oferece fallback textual próprio.
 - A ponte e as interfaces ainda precisam de validação funcional manual nas dez publicações e nos diferentes tamanhos de tela.
+
+## Arquitetura compartilhada: Compose Multiplatform + MVVM
+
+A etapa atual habilitou Compose Multiplatform em `shared` e iniciou a migração da camada de apresentação para `commonMain`. Já estão compartilhados:
+
+- `ui/theme/TormentaTheme`: paleta Material 3 clara/escura usada no Android e Desktop.
+- `ui/components/LibraryControls`: campo de pesquisa e filtros de categoria da Biblioteca.
+- `presentation/library/LibraryViewModel`: recebe o catálogo no construtor e centraliza em `StateFlow` o catálogo legível, pesquisa, categoria, categorias disponíveis e resultados filtrados.
+- `presentation/navigation/AppDestination`: destinos Biblioteca, Leitor e Configurações.
+- Modelos, políticas, catálogo e contratos existentes.
+
+As telas completas e a orquestração das sessões ainda permanecem nos módulos de plataforma. Isso é intencional nesta etapa: ambas as interfaces usam o mesmo tema, controles de Biblioteca, estado de pesquisa e destinos, mas ainda não dependem de um host de navegador comum.
+
+### Estrutura física e organização-alvo
+
+```text
+src/
+├── build.gradle.kts                  # projeto Gradle :shared
+├── commonMain/
+│   ├── data/
+│   ├── domain/
+│   ├── presentation/
+│   └── ui/
+├── commonTest/
+├── androidApp/                       # projeto Gradle :androidApp
+│   ├── build.gradle.kts
+│   └── src/main/                     # Activity, WebView, APIs Android
+└── desktop/                          # projeto Gradle :desktop
+    ├── build.gradle.kts
+    └── src/desktopMain/              # Window, JCEF, SwingPanel
+```
+
+O `commonMain` é um source set do módulo `:shared`, não um quarto módulo Gradle. Android e Desktop são projetos Gradle próprios, agrupados ao lado dele dentro de `src/`.
+
+### Responsabilidades por camada
+
+- **Domain:** modelos e regras independentes de UI e plataforma. Não conhece Compose, Activity, Context, AWT, Swing, JCEF ou WebView.
+- **Data:** contratos de repositório ficam no código comum; implementações usam abstrações comuns quando possível e ficam em Android/Desktop quando dependem de armazenamento ou APIs nativas.
+- **Presentation (MVVM):** ViewModels de tela recebem dependências por construtor, expõem um único `StateFlow<UiState>` e recebem ações por métodos. Não guardam `Context`, `Activity`, `WebView`, `CefBrowser` nem componentes visuais.
+- **UI:** composables comuns renderizam estado e enviam ações aos ViewModels. Layouts usam as mesmas regras de conteúdo, adaptando navegação, densidade e disposição à largura/altura disponíveis.
+- **Platform adapters:** cada aplicativo fornece o leitor dentro de um slot de UI: WebView por `AndroidView` no Android ou JCEF por `SwingPanel` no Desktop. Também fornece persistência e ciclo de vida próprios.
+
+### Padrão de estado
+
+A direção dos dados deve ser unidirecional: `ViewModel -> StateFlow<UiState> -> Composable`; interações retornam como chamadas de ação ao ViewModel. Repositórios são a fonte de dados e não devem ser acessados diretamente pelos composables. O estado que depende do ciclo de vida do navegador continua sendo observado pelo adaptador da plataforma e convertido para modelos comuns antes de chegar à UI.
+
+### Plano de migração
+
+1. **Fundação compartilhada (esta etapa):** habilitar Compose no módulo `shared`, centralizar tema, destinos, controles comuns e o ViewModel da Biblioteca com catálogo e resultados derivados.
+2. **Biblioteca:** mover progressivamente o layout, cartões e filtros para uma única `LibraryScreen` comum; deixar carregamento de capas/fontes como recursos compartilhados ou adaptadores.
+3. **Shell do leitor:** mover abas, barra de comandos, painel de anotações e regras de leitura dividida. O conteúdo do flipbook permanece injetado pelo host nativo.
+4. **ViewModels de sessão e configurações:** tirar a orquestração de estado de `TormentaAndroidApp`, `TormentaApp` e `Main.kt`, injetando contratos de repositórios compartilhados.
+5. **Limpeza:** apagar versões duplicadas apenas depois que Android e Desktop compilarem e passarem a mesma matriz de testes.
+
+A etapa 1 não migra as telas inteiras. O objetivo é reduzir duplicação real e validar o caminho de dependências antes de mover centenas de linhas de UI de uma vez. O `kotlinx-coroutines-swing` é necessário no source set JVM para oferecer o dispatcher Main esperado por `viewModelScope` no Desktop.

@@ -6,7 +6,7 @@ O aplicativo pode ser executado pelo JBR que acompanha o Android Studio. A cria�
 
 ## Detecção automática
 
-`desktop/build.gradle.kts` procura um JDK 21+ com `bin/jpackage` e `bin/javac`. Verifica, entre outros, estes caminhos:
+`src/desktop/build.gradle.kts` procura um JDK 21+ com `bin/jpackage` e `bin/javac`. Verifica, entre outros, estes caminhos:
 
 - `TORMENTA_JDK_HOME`, `JAVA_HOME` e `JDK_HOME`;
 - `%USERPROFILE%\.jdks`;
