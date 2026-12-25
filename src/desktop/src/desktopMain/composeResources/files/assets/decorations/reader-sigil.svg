@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320" fill="none">
+  <g stroke="#D0AD6B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="160" cy="160" r="132" opacity=".58"/>
+    <circle cx="160" cy="160" r="116" opacity=".3"/>
+    <path d="M160 31l8 20-8 15-8-15 8-20Z" fill="#D0AD6B" fill-opacity=".16"/>
+    <path d="M160 254l8 20-8 15-8-15 8-20Z" fill="#D0AD6B" fill-opacity=".16"/>
+    <path d="M31 160l20-8 15 8-15 8-20-8Z" fill="#D0AD6B" fill-opacity=".16"/>
+    <path d="M254 160l20-8 15 8-15 8-20-8Z" fill="#D0AD6B" fill-opacity=".16"/>
+    <path d="M90 213c18-16 40-22 70-17 30-5 52 1 70 17v-88c-20-17-43-22-70-15-27-7-50-2-70 15v88Z"/>
+    <path d="M160 111v103"/>
+    <path d="M102 139c18-10 35-12 50-8M102 159c18-10 35-12 50-8M102 179c18-10 35-12 50-8" opacity=".7"/>
+    <path d="M218 139c-18-10-35-12-50-8M218 159c-18-10-35-12-50-8M218 179c-18-10-35-12-50-8" opacity=".7"/>
+    <path d="M160 70l7 15 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2 7-15Z" fill="#D0AD6B" fill-opacity=".13"/>
+    <path d="M72 79c11 2 19 8 23 19M248 79c-11 2-19 8-23 19M72 241c11-2 19-8 23-19M248 241c-11-2-19-8-23-19" opacity=".6"/>
+  </g>
+  <g fill="#D0AD6B">
+    <circle cx="160" cy="160" r="4"/>
+    <circle cx="86" cy="160" r="3" opacity=".7"/>
+    <circle cx="234" cy="160" r="3" opacity=".7"/>
+  </g>
+</svg>

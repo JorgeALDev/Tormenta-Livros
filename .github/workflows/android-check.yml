@@ -1,0 +1,58 @@
+name: Android checks
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  android-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 for the JVM toolchain
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components
+        run: sdkmanager "platform-tools" "platforms;android-37.1" "build-tools;36.0.0"
+
+      # gradle/gradle-daemon-jvm.properties provisions JDK 25 for the Gradle daemon.
+      # JDK 21 remains installed for shared:jvmTest and the desktop JVM toolchain.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Run shared and Android unit tests
+        run: ./gradlew :shared:jvmTest :androidApp:testDebugUnitTest
+
+      - name: Assemble Android debug APK
+        run: ./gradlew :androidApp:assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: tormenta-livros-android-debug
+          path: src/androidApp/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Run Android instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          script: ./gradlew :androidApp:connectedDebugAndroidTest
