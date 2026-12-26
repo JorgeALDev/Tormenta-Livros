@@ -1,6 +1,8 @@
 package br.com.tormenta.companion
 
 import br.com.tormenta.companion.presentation.navigation.AppDestination
+import br.com.tormenta.companion.presentation.navigation.AppNavigationPolicy
+import br.com.tormenta.companion.domain.service.ReaderSessionReducer
 import androidx.compose.runtime.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -36,32 +38,22 @@ fun main() = application {
     var readerPersonalData by remember { mutableStateOf(readerPersonalDataRepository.load()) }
     var readerSnapshots by remember { mutableStateOf<Map<String, ReaderRuntimeSnapshot>>(emptyMap()) }
     val officialBookIds = remember(officialBooks) { officialBooks.mapTo(mutableSetOf()) { it.id } }
-    val initialTabs = remember {
-        if (settings.restoreSession) savedSession.tabs.filter { it.bookId in officialBookIds } else emptyList()
+    val restoredSession = remember {
+        ReaderSessionReducer.restore(savedSession, officialBookIds, settings.restoreSession)
     }
+    val initialTabs = restoredSession.tabs
     var tabs by remember { mutableStateOf(initialTabs) }
-    var activeTabId by remember {
-        mutableStateOf(
-            if (settings.restoreSession) {
-                savedSession.activeTabId?.takeIf { id -> initialTabs.any { it.id == id } } ?: initialTabs.lastOrNull()?.id
-            } else null
-        )
+    var activeTabId by remember { mutableStateOf(restoredSession.activeTabId) }
+    var page by remember {
+        mutableStateOf(AppNavigationPolicy.initialDestination(settings.restoreSession, initialTabs.size))
     }
-    var page by remember { mutableStateOf(if (tabs.isNotEmpty()) AppDestination.READER else AppDestination.LIBRARY) }
     var browserReady by remember { mutableStateOf(false) }
     var browserError by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
 
     // A sessão pode ter muitas abas, mas somente uma ou duas ficam renderizadas.
-    var splitView by remember { mutableStateOf(settings.restoreSession && savedSession.splitView && initialTabs.size > 1) }
-    var secondaryTabId by remember {
-        mutableStateOf(
-            if (settings.restoreSession && splitView) savedSession.secondaryTabId?.takeIf { id ->
-                initialTabs.any { it.id == id } && id != activeTabId
-            }
-            else null
-        )
-    }
+    var splitView by remember { mutableStateOf(restoredSession.splitView) }
+    var secondaryTabId by remember { mutableStateOf(restoredSession.secondaryTabId) }
     val restoredPageTabs = remember { mutableSetOf<String>() }
     var focusMode by remember { mutableStateOf(false) }
 
@@ -153,6 +145,17 @@ fun main() = application {
 
     val allBooks = officialBooks
 
+    fun currentSession(): SavedSession = SavedSession(tabs, activeTabId, secondaryTabId, splitView)
+
+    fun applySession(session: SavedSession) {
+        val normalized = ReaderSessionReducer.normalize(session)
+        tabs = normalized.tabs
+        activeTabId = normalized.activeTabId
+        secondaryTabId = normalized.secondaryTabId
+        splitView = normalized.splitView
+        savedSession = normalized
+    }
+
     fun persistSession() {
         val urls = runCatching { browserManager.snapshotUrls() }.getOrDefault(emptyMap())
         val updated = tabs.map { tab ->
@@ -164,8 +167,7 @@ fun main() = application {
                 lastPageLabel = snapshot?.pageLabel?.ifBlank { tab.lastPageLabel } ?: tab.lastPageLabel
             )
         }
-        tabs = updated
-        savedSession = SavedSession(updated, activeTabId, secondaryTabId, splitView)
+        applySession(SavedSession(updated, activeTabId, secondaryTabId, splitView))
         sessionRepository.save(savedSession)
     }
 
@@ -174,8 +176,7 @@ fun main() = application {
             val updated = tabs.map { tab ->
                 if (tab.id == tabId) tab.copy(lastUrl = url) else tab
             }
-            tabs = updated
-            savedSession = SavedSession(updated, activeTabId, secondaryTabId, splitView)
+            applySession(SavedSession(updated, activeTabId, secondaryTabId, splitView))
             sessionRepository.save(savedSession)
         }
         browserManager.onNavigationBlocked = { _, destination ->
@@ -203,8 +204,7 @@ fun main() = application {
                     ) else tab
                 }
                 if (updatedTabs != tabs) {
-                    tabs = updatedTabs
-                    savedSession = SavedSession(updatedTabs, activeTabId, secondaryTabId, splitView)
+                    applySession(SavedSession(updatedTabs, activeTabId, secondaryTabId, splitView))
                     sessionRepository.save(savedSession)
                 }
             }
@@ -290,48 +290,39 @@ fun main() = application {
     fun clearSession() {
         browserManager.closeAllTabs()
         readerSnapshots = emptyMap()
-        tabs = emptyList()
-        activeTabId = null
-        savedSession = SavedSession()
+        applySession(ReaderSessionReducer.clear())
         sessionRepository.save(savedSession)
-        splitView = false
-        secondaryTabId = null
-        readerSnapshots = emptyMap()
         restoredPageTabs.clear()
         page = AppDestination.LIBRARY
     }
 
     fun createReaderSession(book: Book) {
         if (!book.hasReaderUrl) return
-        val previousActive = activeTabId
         val newTab = SavedBrowserTab(
             id = UUID.randomUUID().toString(),
             bookId = book.id,
             lastUrl = book.readerUrl
         )
         if (browserReady) browserManager.registerTab(book, newTab.id, newTab.lastUrl)
-        tabs = tabs + newTab
-        activeTabId = newTab.id
-
-        // Ao criar uma sessão com a divisão ativa, a sessão anterior permanece no outro painel.
-        if (splitView) secondaryTabId = previousActive?.takeIf { it != newTab.id }
-
-        sessionRepository.save(SavedSession(tabs, activeTabId, secondaryTabId, splitView))
+        applySession(ReaderSessionReducer.appendTab(currentSession(), newTab))
+        sessionRepository.save(savedSession)
         page = AppDestination.READER
     }
 
     fun openBook(book: Book) {
         if (!book.hasReaderUrl) return
-        val existing = tabs.firstOrNull { it.bookId == book.id }
-        if (existing != null) {
-            val previousActive = activeTabId
-            if (splitView && secondaryTabId == existing.id) secondaryTabId = previousActive
-            activeTabId = existing.id
-            page = AppDestination.READER
-            sessionRepository.save(SavedSession(tabs, activeTabId, secondaryTabId, splitView))
-            return
+        val existingTab = tabs.firstOrNull { it.bookId == book.id }
+        val newTab = SavedBrowserTab(
+            id = UUID.randomUUID().toString(),
+            bookId = book.id,
+            lastUrl = book.readerUrl
+        )
+        applySession(ReaderSessionReducer.openBook(currentSession(), newTab))
+        page = AppDestination.READER
+        sessionRepository.save(savedSession)
+        if (existingTab == null && browserReady) {
+            browserManager.registerTab(book, newTab.id, newTab.lastUrl)
         }
-        createReaderSession(book)
     }
 
     fun duplicateActiveBook() {
@@ -341,36 +332,23 @@ fun main() = application {
     }
 
     fun activateTab(tabId: String) {
-        val previousActive = activeTabId
-        if (splitView && secondaryTabId == tabId) {
-            secondaryTabId = previousActive
-        }
-        activeTabId = tabId
-        sessionRepository.save(SavedSession(tabs, activeTabId, secondaryTabId, splitView))
+        applySession(ReaderSessionReducer.activateTab(currentSession(), tabId))
+        sessionRepository.save(savedSession)
     }
 
     fun selectSecondaryTab(tabId: String) {
-        if (tabId != activeTabId && tabs.any { it.id == tabId }) {
-            secondaryTabId = tabId
-            splitView = true
-        }
+        applySession(ReaderSessionReducer.selectSecondaryTab(currentSession(), tabId))
+        sessionRepository.save(savedSession)
     }
 
     fun toggleSplitView() {
-        if (splitView) {
-            splitView = false
-            secondaryTabId = null
-            return
-        }
-
-        val otherTab = tabs.lastOrNull { it.id != activeTabId }
-        if (otherTab == null) {
+        val updated = ReaderSessionReducer.toggleSplit(currentSession())
+        if (updated == null) {
             notice = "Abra outro livro para usar a leitura lado a lado."
             return
         }
-
-        secondaryTabId = otherTab.id
-        splitView = true
+        applySession(updated)
+        sessionRepository.save(savedSession)
     }
 
     fun closeTab(tabId: String) {
@@ -389,23 +367,9 @@ fun main() = application {
         browserManager.closeTab(tabId)
         restoredPageTabs.remove(tabId)
         readerSnapshots = readerSnapshots - tabId
-        tabs = tabs.filterNot { it.id == tabId }
-
-        // Se um dos dois painéis for fechado, o outro passa a ser o principal.
-        if (activeTabId == tabId) {
-            activeTabId = secondaryTabId?.takeIf { id -> tabs.any { it.id == id } }
-                ?: tabs.lastOrNull()?.id
-        }
-        if (secondaryTabId == tabId || secondaryTabId == activeTabId) {
-            secondaryTabId = tabs.lastOrNull { it.id != activeTabId }?.id
-        }
-        if (tabs.size < 2 || secondaryTabId == null || secondaryTabId == activeTabId) {
-            splitView = false
-            secondaryTabId = null
-        }
-
-        sessionRepository.save(SavedSession(tabs, activeTabId, secondaryTabId, splitView))
-        if (tabs.isEmpty()) page = AppDestination.LIBRARY
+        applySession(ReaderSessionReducer.closeTab(currentSession(), tabId))
+        sessionRepository.save(savedSession)
+        page = AppNavigationPolicy.afterSessionChange(page, tabs.size)
     }
 
 

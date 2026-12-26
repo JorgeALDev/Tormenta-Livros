@@ -26,7 +26,11 @@ kotlin {
             // O módulo Gradle :shared fica diretamente em src/.
             // Os source sets são irmãos do build.gradle.kts desse módulo.
             kotlin.setSrcDirs(listOf("commonMain/kotlin"))
-            resources.setSrcDirs(listOf("commonMain/resources"))
+            // Os arquivos físicos continuam centralizados em commonMain/resources,
+            // mas não são empacotados pelo artefato :shared.
+            // Android e Desktop os copiam uma única vez para os recursos de cada plataforma.
+            // O JS da ponte também é copiado diretamente pelas tarefas dos módulos de plataforma.
+            resources.setSrcDirs(emptyList<String>())
             dependencies {
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
                 api(compose.runtime)

@@ -49,3 +49,9 @@ src/desktop/src/desktopMain/composeResources/files/assets/covers/*
 
 # Ferramentas locais que não fazem parte do aplicativo
 /Ferramentas-Publicacao/
+
+# Imagens compartilhadas locais (não redistribuir capas/identidade visual sem autorização).
+src/commonMain/resources/assets/branding/*
+!src/commonMain/resources/assets/branding/.gitkeep
+src/commonMain/resources/assets/covers/*
+!src/commonMain/resources/assets/covers/.gitkeep

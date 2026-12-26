@@ -8,12 +8,12 @@ O aplicativo é um projeto independente. Não é afiliado nem endossado pela Jam
 
 ## Direção do projeto
 
-- Android e Windows compartilham modelos, regras e os primeiros componentes de interface Compose Multiplatform.
-- `commonMain` concentra código independente de plataforma: domínio, estado, ViewModels, tema e componentes compartilhados.
-- As telas completas ainda estão em migração; por enquanto, `androidApp` e `desktop` também mantêm suas telas principais, além das integrações nativas Android/WebView e janela/JCEF.
+- Android e Windows compartilham modelos, regras de domínio, transições de sessão, tema e componentes Compose Multiplatform.
+- `commonMain` concentra a Biblioteca, a moldura do leitor, a tela de Configurações, destinos/regras de navegação e políticas de sessão.
+- Os pontos de entrada e as integrações que dependem do sistema permanecem específicos: Activity, Context e WebView no Android; janela, AWT, SwingPanel e JCEF no Desktop.
 - O Gradle mantém três módulos (`:shared`, `:androidApp` e `:desktop`), agrupados fisicamente dentro de `src/` para facilitar a navegação.
 - O AnyFlip mantém seus próprios controles de leitura. O Tormenta Livros não cria uma segunda barra para duplicar zoom, pesquisa, miniaturas ou sumário.
-- A biblioteca, abas, comandos, preferências e dados pessoais seguem as mesmas regras nas duas plataformas, com disposição adaptada ao espaço disponível.
+- A Biblioteca, a moldura do leitor, as Configurações e as regras de sessão seguem implementações compartilhadas, com disposição adaptada ao espaço disponível.
 
 ## Estrutura do projeto
 
@@ -46,10 +46,10 @@ Os nomes `:shared`, `:androidApp` e `:desktop` foram preservados no Gradle. Some
 
 - `domain/`: modelos e regras que não dependem de Android ou Desktop.
 - `data/`: catálogo e contratos de repositório.
-- `presentation/`: ViewModels e estados expostos por `StateFlow`.
-- `ui/`: tema, componentes Compose e telas que estão sendo migradas gradualmente.
+- `presentation/`: ViewModels e regras de navegação expostos por estado comum.
+- `ui/`: tema, Biblioteca, moldura do leitor, Configurações e componentes compartilhados.
 
-A migração das telas completas ainda é progressiva. Não se deve presumir que todo o layout já esteja compartilhado: Biblioteca, leitor e configurações devem ser migrados em etapas, removendo versões específicas somente depois da validação nos dois ambientes.
+Os pontos de entrada continuam específicos de cada plataforma porque coordenam armazenamento, ciclo de vida e callbacks dos motores nativos. As regras de transição das sessões, os destinos de navegação e as principais superfícies visuais já usam implementações compartilhadas.
 
 ### `src/androidApp`
 
@@ -128,17 +128,9 @@ O runtime Java é empacotado no instalador. O primeiro uso do JCEF ainda precisa
 
 ## Recursos e licenças
 
-O pacote de reorganização mantém os avisos de licença, mas não redistribui os arquivos binários das fontes nem imagens de capas de livros. Para manter a tipografia do Desktop, copie os seis arquivos Noto `.ttf` da cópia de segurança para `src/desktop/src/desktopMain/composeResources/files/assets/fonts/` antes de executar o aplicativo. Exemplo no PowerShell (ajuste os dois caminhos para as pastas que você criou):
+A tipografia Noto usada no Desktop está incluída em `src/desktop/src/desktopMain/composeResources/files/assets/fonts/`, acompanhada da licença SIL Open Font License em `OFL-NOTO.txt`. A tarefa `syncDesktopAssets` disponibiliza essas fontes no classpath usado pelo aplicativo; não é necessário copiá-las manualmente de um backup quando a pasta já está presente.
 
-```powershell
-$backup = "C:\caminho\TORMENTA 20 LIVROS - Backup"
-$novo = "C:\caminho\TORMENTA 20 LIVROS"
-$origem = Join-Path $backup "desktop\src\desktopMain\composeResources\files\assets\fonts"
-$destino = Join-Path $novo "src\desktop\src\desktopMain\composeResources\files\assets\fonts"
-Copy-Item (Join-Path $origem "*.ttf") $destino -Force
-```
-
-As capas locais são opcionais: a Biblioteca usa substitutos textuais quando uma imagem não está presente. Só restaure capas se você tiver autorização para utilizá-las. Consulte `LICENSE`, `docs/ASSETS-E-DIREITOS.md` e `docs/CAPAS-ORGANIZADAS.md`.
+Capas e marcas locais ficam em `src/commonMain/resources/assets/`. Esses arquivos são ignorados pelo Git para evitar redistribuição de imagens sem autorização. A Biblioteca usa substitutos textuais quando uma capa não está disponível. Só adicione ou publique imagens se tiver autorização para utilizá-las. Consulte `LICENSE`, `docs/ASSETS-E-DIREITOS.md` e `docs/CAPAS-ORGANIZADAS.md`. O ícone `.ico` do instalador Windows permanece específico do Desktop.
 
 ## Dados locais
 

@@ -1,9 +1,11 @@
 package br.com.tormenta.companion.ui.theme
 
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 
 /**
  * Paleta visual oficial compartilhada entre Android e Desktop.
@@ -46,5 +48,33 @@ fun tormentaColorScheme(darkTheme: Boolean): ColorScheme = if (darkTheme) {
         onSurfaceVariant = Color(0xFF615852),
         outline = Color(0xFF8C7E74),
         outlineVariant = Color(0xFFD8CEC3)
+    )
+}
+
+/**
+ * Hierarquia tipográfica compartilhada. Cada plataforma pode fornecer suas fontes locais,
+ * mantendo títulos editoriais em serifada e controles/textos em sem serifa.
+ */
+fun tormentaTypography(
+    editorialFontFamily: FontFamily = FontFamily.Serif,
+    interfaceFontFamily: FontFamily = FontFamily.SansSerif
+): Typography {
+    val base = Typography()
+    return base.copy(
+        displayLarge = base.displayLarge.copy(fontFamily = editorialFontFamily),
+        displayMedium = base.displayMedium.copy(fontFamily = editorialFontFamily),
+        displaySmall = base.displaySmall.copy(fontFamily = editorialFontFamily),
+        headlineLarge = base.headlineLarge.copy(fontFamily = editorialFontFamily),
+        headlineMedium = base.headlineMedium.copy(fontFamily = editorialFontFamily),
+        headlineSmall = base.headlineSmall.copy(fontFamily = editorialFontFamily),
+        titleLarge = base.titleLarge.copy(fontFamily = editorialFontFamily),
+        titleMedium = base.titleMedium.copy(fontFamily = interfaceFontFamily),
+        titleSmall = base.titleSmall.copy(fontFamily = interfaceFontFamily),
+        bodyLarge = base.bodyLarge.copy(fontFamily = interfaceFontFamily),
+        bodyMedium = base.bodyMedium.copy(fontFamily = interfaceFontFamily),
+        bodySmall = base.bodySmall.copy(fontFamily = interfaceFontFamily),
+        labelLarge = base.labelLarge.copy(fontFamily = interfaceFontFamily),
+        labelMedium = base.labelMedium.copy(fontFamily = interfaceFontFamily),
+        labelSmall = base.labelSmall.copy(fontFamily = interfaceFontFamily)
     )
 }

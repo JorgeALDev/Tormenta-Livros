@@ -105,7 +105,7 @@ compose.desktop {
                 org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi
             )
             packageName = "Tormenta Livros"
-            packageVersion = "1.2.0"
+            packageVersion = "1.4.0"
             description = "Biblioteca digital de leitura para Tormenta20"
             vendor = "Projeto comunitário independente"
             modules("java.desktop", "java.logging", "java.naming", "jdk.unsupported")
@@ -135,10 +135,16 @@ tasks.matching {
     dependsOn(syncReaderBridgeScript)
 }
 
-// Mantém artes e fontes Compose no classpath JVM usado pelo desktop.
+// Usa commonMain como origem única das capas e da identidade visual compartilhada.
+// Fontes, ornamentos e scripts permanecem recursos específicos do Desktop.
 val syncDesktopAssets by tasks.registering(Copy::class) {
     dependsOn(syncReaderBridgeScript)
-    from(layout.projectDirectory.dir("src/desktopMain/composeResources/files/assets"))
+    from(rootProject.file("src/commonMain/resources/assets")) {
+        exclude("branding/tormenta-app.ico")
+    }
+    from(layout.projectDirectory.dir("src/desktopMain/composeResources/files/assets")) {
+        include("fonts/**", "decorations/**", "scripts/**")
+    }
     into(layout.projectDirectory.dir("src/desktopMain/resources/assets"))
 }
 

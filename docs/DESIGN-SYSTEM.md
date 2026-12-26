@@ -38,8 +38,8 @@ A seleção usa vinho; dourado fica reservado para ênfase, pequenos rótulos e 
 - A busca fica junto ao título da seção; em janelas estreitas passa para uma linha própria.
 - Filtros ficam em uma faixa horizontal rolável.
 - A grade usa `GridCells.Adaptive`; a quantidade de colunas muda conforme a largura útil. Ao trocar de categoria ou termo de busca, a grade retorna ao início para não deixar a primeira linha parcialmente cortada.
-- A largura mínima do cartão se ajusta a três faixas de largura. Os cartões mantêm a proporção da capa, metadados em ordem consistente e ações alinhadas.
-- O cartão mostra título, categoria e ações; o catálogo não exibe contagem de páginas.
+- A largura mínima do cartão se ajusta ao espaço disponível. Em celulares estreitos, a grade busca duas colunas e usa cartões compactos: tocar na capa ou no cartão abre detalhes; o botão principal abre o livro. Em tablets e desktop, detalhes e abertura permanecem como ações separadas.
+- Os cartões mantêm a proporção integral da capa e metadados em ordem consistente; o catálogo não exibe contagem de páginas.
 - A tela de detalhes também mostra a capa, descrição, edição e autoria cadastradas.
 
 ## Navegação adaptável
@@ -47,7 +47,7 @@ A seleção usa vinho; dourado fica reservado para ênfase, pequenos rótulos e 
 A identidade, os destinos e os nomes de navegação permanecem iguais no Android e no desktop. A apresentação muda conforme o espaço disponível e o tipo de interação:
 
 - No Windows, a barra lateral pode ser recolhida manualmente em janelas amplas e vira uma coluna de ícones automaticamente em janelas estreitas.
-- No Android compacto, a navegação principal fica na barra inferior; em telas mais largas, usa trilho lateral.
+- No Android compacto, a navegação principal fica na barra inferior; em telas mais largas, usa trilho lateral. A Biblioteca utiliza o próprio cabeçalho editorial e oculta a barra superior redundante, preservando espaço para capas e filtros.
 - No leitor, as ações principais ficam em uma faixa curta. Comandos menos frequentes são agrupados em “Mais opções”, evitando que o menu crie várias linhas acima da publicação.
 - As abas continuam em uma faixa horizontal rolável; a quantidade de abas não aumenta a altura da barra.
 
@@ -78,3 +78,12 @@ Os poucos ícones de navegação são vetores desenhados em Compose Canvas, sem 
 O leitor utiliza uma barra fina do próprio aplicativo para abas, Biblioteca, modo foco, tela cheia e escolha do segundo livro. Os controles redundantes de voltar, avançar, recarregar e pesquisa interna foram removidos da barra do aplicativo; a navegação de páginas, zoom e miniaturas permanece no AnyFlip.
 
 A área externa do navegador utiliza grafite para harmonizar publicações com modelos diferentes. O HTML interno permanece sob controle do publicador, portanto diferenças de toolbar e fundo podem existir entre livros. O modo foco esconde a barra lateral, mas conserva as abas para trocar de publicação.
+
+
+## Acabamento visual da etapa 5
+
+- A tipografia agora é definida por `tormentaTypography` em `commonMain`: títulos usam a família editorial serifada e controles/textos usam a família sem serifa. Android utiliza as famílias serif/sans do sistema; Desktop injeta as fontes Noto locais licenciadas.
+- A Biblioteca usa o cartão compacto em toda largura útil inferior a 600 dp, evitando botões lado a lado e texto comprimido em telefones de largura intermediária. A grade preserva duas colunas em aparelhos estreitos e continua adaptativa em tablets e Desktop.
+- No leitor Android, a barra de comandos reduz os rótulos abaixo de 600 dp, antes de os comandos competirem pelo espaço horizontal. Abas continuam em faixa horizontal rolável.
+- Configurações compartilha o mesmo cabeçalho editorial, cartões de seção e estados de controles entre Android e Desktop. A limpeza da sessão preserva o catálogo e as anotações.
+- Navegação Android usa superfícies e indicadores selecionados derivados do tema compartilhado.

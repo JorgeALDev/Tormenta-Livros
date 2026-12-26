@@ -33,9 +33,9 @@ Contém o código independente de plataforma, sem dependência de AWT, Swing, Co
 - `commonMain/domain/service`: regras independentes de plataforma, incluindo políticas do leitor e `DiceRoller`.
 - `commonMain/data/local`: catálogo compartilhado.
 - `commonMain/presentation`: ViewModels e estados multiplataforma.
-- `commonMain/ui`: tema, componentes Compose e partes da interface já migradas.
+- `commonMain/ui`: tema, Biblioteca, moldura visual do leitor, Configurações e componentes compartilhados de navegação.
 
-O módulo é Kotlin Multiplatform, com destinos JVM e Android. A apresentação completa ainda está em migração: as regras, o estado e alguns componentes já são comuns, mas as telas principais não foram todas unificadas nesta versão.
+O módulo é Kotlin Multiplatform, com destinos JVM e Android. A Biblioteca, a moldura visual do leitor e a tela de Configurações são compartilhadas. Modelos, políticas de navegação e regras de transição das sessões também ficam no código comum. A composição raiz da aplicação, a persistência em arquivos e os ciclos de vida dos navegadores continuam nos módulos de plataforma.
 
 ## Módulo Gradle `:desktop` (pasta física `src/desktop/`)
 
@@ -61,7 +61,7 @@ Implementa persistência JSON e acesso ao diretório de dados do usuário. `Json
 
 ### `ui`
 
-Contém as telas Compose Desktop. A UI recebe estado e callbacks; não inicializa diretamente o JCEF nem grava arquivos. A barra de abas e o menu do Tormenta Livros cuidam apenas das funções do aplicativo: sessões, divisão, favoritos/anotações locais, modo foco, tela cheia, biblioteca, configurações e informações.
+Contém as telas Compose Desktop. A UI recebe estado e callbacks; não inicializa diretamente o JCEF nem grava arquivos. A moldura compartilhada `SharedReaderChrome` apresenta abas e comandos do aplicativo. O Desktop injeta o conteúdo JCEF/SwingPanel na área de leitura e fornece o comportamento de maximização da janela.
 
 ### `Main.kt`
 
@@ -72,7 +72,7 @@ Coordena sessão, configurações, janela, modo foco, tela cheia, atalhos e visi
 O aplicativo Android é um módulo separado com `com.android.application`, Compose e AndroidX WebKit:
 
 - `MainActivity`: ponto de entrada e ciclo de vida da Activity.
-- `TormentaAndroidApp`: biblioteca, leitor, abas, leitura dividida, navegação e configurações.
+- `TormentaAndroidApp`: composição da aplicação, navegação, estado das sessões e configurações; usa a moldura comum `SharedReaderChrome` no leitor.
 - `AndroidReaderManager`: mantém uma WebView por sessão e configura a ponte segura por origem.
 - `AndroidRepositories`: persistência local JSON de sessão, preferências, favoritos e anotações.
 
@@ -80,7 +80,7 @@ O Android usa WebView, não JCEF. A comunicação JavaScript usa `WebViewCompat.
 
 ## Contrato compartilhado e paridade
 
-O módulo `shared` fornece catálogo, livros, configurações, abas, sessões, favoritos e anotações. Desktop e Android implementam os mesmos comportamentos do aplicativo sobre esses modelos, mas usam componentes de interface e motores de navegador próprios:
+O módulo `shared` fornece catálogo, livros, configurações, abas, sessões, favoritos, anotações, tema, Biblioteca, Configurações, regras de navegação e moldura visual do leitor. Android e Desktop compartilham destinos e políticas; o Desktop mantém a sidebar nativa, enquanto o Android usa os componentes comuns de barra inferior e trilho lateral. As duas plataformas usam hosts e motores de navegador próprios:
 
 - Windows: Compose Desktop + JCEF.
 - Android: Compose + WebView.
@@ -128,15 +128,21 @@ A otimização da ponte reduz inspeções DOM repetidas e suspende os timers de 
 
 ## Arquitetura compartilhada: Compose Multiplatform + MVVM
 
-A etapa atual habilitou Compose Multiplatform em `shared` e iniciou a migração da camada de apresentação para `commonMain`. Já estão compartilhados:
+A camada compartilhável de apresentação está centralizada em `commonMain` para as telas e regras já extraídas. Permanecem nos hosts apenas a composição de estado ligada aos adaptadores nativos e o ciclo de vida das plataformas. Estão compartilhados:
 
 - `ui/theme/TormentaTheme`: paleta Material 3 clara/escura usada no Android e Desktop.
 - `ui/components/LibraryControls`: campo de pesquisa e filtros de categoria da Biblioteca.
 - `presentation/library/LibraryViewModel`: recebe o catálogo no construtor e centraliza em `StateFlow` o catálogo legível, pesquisa, categoria, categorias disponíveis e resultados filtrados.
 - `presentation/navigation/AppDestination`: destinos Biblioteca, Leitor e Configurações.
+- `ui/library/SharedLibraryScreen`: tela adaptativa da Biblioteca, cartões, capas, pesquisa, filtros e detalhes.
+- `ui/reader/SharedReaderChrome`: abas do leitor, status da publicação, comandos do aplicativo, painel de sessão e anotações.
 - Modelos, políticas, catálogo e contratos existentes.
 
-As telas completas e a orquestração das sessões ainda permanecem nos módulos de plataforma. Isso é intencional nesta etapa: ambas as interfaces usam o mesmo tema, controles de Biblioteca, estado de pesquisa e destinos, mas ainda não dependem de um host de navegador comum.
+A Biblioteca utiliza uma única implementação Compose em `commonMain`: layout adaptativo, cabeçalho, pesquisa, filtros, cartões, capas substitutas e diálogo de detalhes. Em celulares estreitos, os cartões usam uma apresentação compacta com duas colunas e uma ação principal; em tablets e Desktop, mantêm as duas ações separadas.
+
+A moldura visual do leitor também passou para `ui/reader/SharedReaderChrome`: abas, indicação da página, comandos do aplicativo, seleção do segundo livro, modo foco, modo de janela/tela cheia e painéis de anotação. Android e Desktop fornecem os dados e callbacks. O conteúdo da publicação continua sendo nativo: WebView no Android e JCEF/SwingPanel no Desktop. `ReaderSessionReducer` centraliza as transições puras das abas; os pontos de entrada ainda coordenam persistência, callbacks do navegador e ciclo de vida de cada plataforma.
+
+As capas e a identidade visual têm origem em `commonMain/resources/assets`. O módulo `:shared` não empacota essa pasta como recurso JVM/Android: o aplicativo Android a adiciona ao `assets` uma única vez, enquanto o Desktop sincroniza os arquivos para seu classpath. Isso evita entradas duplicadas no APK e mantém uma fonte de imagens compartilhada.
 
 ### Estrutura física e organização-alvo
 
@@ -163,7 +169,7 @@ O `commonMain` é um source set do módulo `:shared`, não um quarto módulo Gra
 
 - **Domain:** modelos e regras independentes de UI e plataforma. Não conhece Compose, Activity, Context, AWT, Swing, JCEF ou WebView.
 - **Data:** contratos de repositório ficam no código comum; implementações usam abstrações comuns quando possível e ficam em Android/Desktop quando dependem de armazenamento ou APIs nativas.
-- **Presentation (MVVM):** ViewModels de tela recebem dependências por construtor, expõem um único `StateFlow<UiState>` e recebem ações por métodos. Não guardam `Context`, `Activity`, `WebView`, `CefBrowser` nem componentes visuais.
+- **Presentation (MVVM):** o `LibraryViewModel` compartilhado recebe o catálogo no construtor e expõe estado por `StateFlow`. A coordenação atual das sessões ainda fica nos pontos de entrada de Android/Desktop, usando `ReaderSessionReducer` para as transições comuns. Nenhum ViewModel comum guarda `Context`, `Activity`, `WebView`, `CefBrowser` nem componentes visuais.
 - **UI:** composables comuns renderizam estado e enviam ações aos ViewModels. Layouts usam as mesmas regras de conteúdo, adaptando navegação, densidade e disposição à largura/altura disponíveis.
 - **Platform adapters:** cada aplicativo fornece o leitor dentro de um slot de UI: WebView por `AndroidView` no Android ou JCEF por `SwingPanel` no Desktop. Também fornece persistência e ciclo de vida próprios.
 
@@ -171,12 +177,24 @@ O `commonMain` é um source set do módulo `:shared`, não um quarto módulo Gra
 
 A direção dos dados deve ser unidirecional: `ViewModel -> StateFlow<UiState> -> Composable`; interações retornam como chamadas de ação ao ViewModel. Repositórios são a fonte de dados e não devem ser acessados diretamente pelos composables. O estado que depende do ciclo de vida do navegador continua sendo observado pelo adaptador da plataforma e convertido para modelos comuns antes de chegar à UI.
 
-### Plano de migração
+### Situação da migração
 
-1. **Fundação compartilhada (esta etapa):** habilitar Compose no módulo `shared`, centralizar tema, destinos, controles comuns e o ViewModel da Biblioteca com catálogo e resultados derivados.
-2. **Biblioteca:** mover progressivamente o layout, cartões e filtros para uma única `LibraryScreen` comum; deixar carregamento de capas/fontes como recursos compartilhados ou adaptadores.
-3. **Shell do leitor:** mover abas, barra de comandos, painel de anotações e regras de leitura dividida. O conteúdo do flipbook permanece injetado pelo host nativo.
-4. **ViewModels de sessão e configurações:** tirar a orquestração de estado de `TormentaAndroidApp`, `TormentaApp` e `Main.kt`, injetando contratos de repositórios compartilhados.
-5. **Limpeza:** apagar versões duplicadas apenas depois que Android e Desktop compilarem e passarem a mesma matriz de testes.
+1. **Fundação compartilhada — concluída:** Compose Multiplatform, tema, modelos, contratos, destinos, políticas e controles comuns.
+2. **Biblioteca — concluída:** layout adaptativo, cabeçalho, cartões, filtros, capas e detalhes em `commonMain`, com carregamento de imagens fornecido pelos adaptadores.
+3. **Moldura do leitor — concluída:** abas, status, comandos do aplicativo, seleção de segundo livro, modo foco, modo de janela/tela cheia e anotações em `SharedReaderChrome`. WebView e JCEF continuam nativos.
+4. **Configurações, navegação e transições de sessão — concluídas:** `SharedSettingsScreen`, `AppDestination`, `AppNavigationPolicy` e `ReaderSessionReducer` são comuns. Android e Desktop mantêm a persistência e a coordenação dos callbacks de seus leitores.
+5. **Acabamento adaptativo — concluído:** pontos de quebra, tipografia, biblioteca mobile, barra compacta do leitor e configurações responsivas revisados.
+6. **Auditoria final — nesta entrega:** removidas cópias idênticas do catálogo e de um teste, além de imagens redundantes em `composeResources` quando coincidem byte a byte com a origem comum; documentação alinhada à estrutura efetiva.
 
-A etapa 1 não migra as telas inteiras. O objetivo é reduzir duplicação real e validar o caminho de dependências antes de mover centenas de linhas de UI de uma vez. O `kotlinx-coroutines-swing` é necessário no source set JVM para oferecer o dispatcher Main esperado por `viewModelScope` no Desktop.
+A migração preserva uma fronteira explícita: `commonMain` contém regras puras e UI reutilizável; os pontos de entrada continuam responsáveis por ciclo de vida, armazenamento em arquivos e eventos dos motores de navegador. Não existe ainda um `ReaderSessionViewModel` compartilhado: o estado de composição da sessão é mantido nos hosts Android/Desktop, enquanto as transições são decididas pelo reducer comum. Essa separação evita mover `Context`, `Activity`, `WebView`, `CefBrowser`, AWT ou Swing para o código comum. O `kotlinx-coroutines-swing` continua necessário no source set JVM para o dispatcher Main esperado por `viewModelScope` no Desktop.
+
+## Etapa 4 — navegação, configurações e sessões compartilhadas
+
+- `AppNavigationPolicy` centraliza o destino inicial e o retorno à Biblioteca após o fechamento da última aba.
+- `AppDestination` fornece rótulos e chaves de ícone comuns às plataformas.
+- `SharedAppNavigationBar` e `SharedAppNavigationRail` fornecem os componentes Android a partir dos mesmos destinos. A barra lateral Desktop mantém sua apresentação nativa, mas usa o catálogo comum de destinos.
+- `SharedSettingsScreen` concentra a interface e o fluxo de confirmação das preferências; Android e Desktop continuam responsáveis por salvar as configurações e executar a limpeza da sessão pelos próprios repositórios.
+- `ReaderSessionReducer` concentra as regras puras de restauração, abertura, duplicação, ativação, divisão e fechamento de abas. Os IDs continuam sendo criados pelas plataformas; os motores WebView/JCEF e seus estados de carregamento continuam nativos.
+- Os testes de `commonTest` verificam a consistência das transições de sessão e da navegação.
+
+A política de anúncios, os adaptadores de navegador e a ponte JavaScript permanecem fora desta camada. A auditoria final não altera esses componentes.

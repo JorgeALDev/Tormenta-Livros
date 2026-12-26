@@ -48,7 +48,7 @@ src/androidApp/build/outputs/apk/debug/androidApp-debug.apk
 ## Layout adaptável e paridade
 
 - A navegação inferior é usada em janelas compactas; a `NavigationRail` aparece em larguras a partir de 720 dp.
-- A biblioteca usa uma grade adaptável, com largura mínima de cartão de 280 dp.
+- A Biblioteca é compartilhada pelo `commonMain` e usa grade adaptável com largura mínima variável: 164 dp em telas compactas, 184 dp em larguras intermediárias e 204 dp em telas amplas.
 - As abas do leitor podem rolar horizontalmente sem encolher o conteúdo da publicação.
 - A leitura dividida só é exibida quando a janela oferece pelo menos 966 dp de largura e 480 dp de altura, permitindo 480 dp para cada publicação e 6 dp para o divisor. Em celulares e janelas menores, uma sessão fica visível por vez; a segunda permanece aberta como aba.
 - Na divisão Android, os dois leitores usam proporção igualitária 50/50. O redimensionamento manual do divisor permanece disponível somente na versão desktop.

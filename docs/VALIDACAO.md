@@ -1,35 +1,37 @@
 # Estado de validação — versão 1.2.0
 
-## Verificações estáticas desta preparação
+## Verificações estáticas da auditoria final
 
-- A ponte JavaScript (versão 5) foi verificada com `node --check`; as cópias `shared` e Desktop são idênticas.
-- A cópia do script nos recursos Desktop é sincronizada a partir de `src/commonMain/resources/anyflip-reader-bridge.js`.
-- A duplicação do catálogo Desktop foi removida; o catálogo de `shared` é a fonte única e o conteúdo era idêntico antes da remoção.
-- Os pontos de entrada da ponte foram verificados para limitar comandos a restauração de página; rotinas antigas de ocultação, busca e zoom foram retiradas.
-- O catálogo contém dez URLs distintas em `https://online.anyflip.com/`; a presença dos endereços não significa que cada publicação tenha sido testada ao vivo.
-- Os workflows YAML foram analisados estaticamente e o workflow Android foi alinhado ao SDK Platform 37.1 declarado no Gradle.
-- Os filtros de publicidade e as classes `AdCleaner` foram removidos do código Desktop.
-- Os documentos atuais foram revisados para descrever o contrato e a interface novos.
+- `commonMain` não importa Android, AWT, Swing ou JCEF.
+- Biblioteca, moldura do leitor e Configurações usam implementações Compose compartilhadas.
+- Destinos, política de navegação e transições puras das sessões estão em `commonMain`.
+- O catálogo de publicações tem uma fonte canônica em `commonMain`; a auditoria remove a cópia Desktop apenas quando o SHA-256 confirma identidade exata.
+- O teste `DiceRollerTest` já existe em `commonTest`; uma cópia idêntica em `desktopTest` é removida pelo script da Etapa 6.
+- Capas e marcas locais têm origem em `commonMain/resources/assets`; a limpeza de `composeResources` só remove arquivos cuja comparação SHA-256 confirma que são cópias idênticas.
+- O `.ico` usado pelo instalador Windows é preservado como recurso específico do Desktop.
+- `ReaderAdPolicy`, `AdCleaner`, `AndroidReaderManager`, `BrowserManager` e `anyflip-reader-bridge.js` permanecem fora do escopo da auditoria.
 
-## Limite do ambiente de preparação
+## Validação Gradle conhecida
 
-O Gradle Wrapper 9.5.0 precisa baixar a distribuição de `services.gradle.org`, mas esta sessão não consegue resolver o host por DNS (`UnknownHostException`). Este ambiente não contém Android SDK nem os componentes nativos JCEF para executar o aplicativo. Portanto, esta preparação não declara builds Gradle nem testes de UI como aprovados.
+O último resultado completo informado pelo usuário antes da auditoria da Etapa 6 foi `BUILD SUCCESSFUL` para:
 
-## Verificações que ainda exigem Windows/Android Studio
+```powershell
+.\gradlew.bat :shared:jvmTest :desktop:compileKotlinDesktop :desktop:desktopTest :androidApp:testDebugUnitTest :androidApp:assembleDebug
+```
+
+Esse resultado corresponde à Etapa 5. A limpeza da Etapa 6 precisa ser executada e compilada novamente no Windows antes de ser considerada validada.
+
+## Verificações que exigem Windows/Android Studio ou dispositivos reais
 
 - `:shared:jvmTest`
 - `:desktop:compileKotlinDesktop`
 - `:desktop:desktopTest`
 - `:androidApp:testDebugUnitTest`
 - `:androidApp:assembleDebug`
-- Abrir os dez livros no JCEF e no WebView, conferir a barra nativa, restauração de página e dados locais.
-- Testar janelas Windows estreitas/médias, celular, tablet, rotação e multi-window.
-- Medir desempenho da publicação no JCEF e comparar com o navegador do sistema; não inferir FPS apenas a partir de alterações da ponte.
+- Abrir as publicações AnyFlip do catálogo e conferir a barra nativa, navegação, restauração de página e dados locais.
+- Testar leitura dividida em larguras compatíveis, troca/fechamento de abas e restauração após reiniciar.
+- Testar celular, tablet, rotação e multi-window Android.
+- Iniciar e encerrar JCEF no Windows e validar os atalhos de janela/modo foco.
+- Gerar o instalador Windows com `:desktop:packageExe` ou `:packageAll`.
 
-## Comandos no PowerShell
-
-```powershell
-.\gradlew.bat :shared:jvmTest :desktop:compileKotlinDesktop :desktop:desktopTest :androidApp:testDebugUnitTest :androidApp:assembleDebug
-```
-
-A compilação e a execução funcional permanecem pendentes no ambiente Windows do projeto. Não há APK nem instalador Windows incluído neste pacote de código-fonte.
+A presença de URLs de leitura no catálogo não significa que todas as publicações tenham sido testadas ao vivo. A compilação não substitui a validação manual dos motores de navegador e das dimensões reais dos dispositivos.

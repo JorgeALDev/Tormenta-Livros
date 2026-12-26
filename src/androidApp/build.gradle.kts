@@ -4,6 +4,7 @@ import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.Copy
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
@@ -42,6 +43,14 @@ abstract class GenerateReaderBridgeAssets : DefaultTask() {
     }
 }
 
+// Copia os recursos comuns para o APK, omitindo o ícone Windows .ico.
+val prepareCommonAndroidAssets by tasks.registering(Copy::class) {
+    from(rootProject.file("src/commonMain/resources/assets")) {
+        exclude("branding/tormenta-app.ico")
+    }
+    into(layout.buildDirectory.dir("generated/commonAndroidAssets"))
+}
+
 android {
     namespace = "br.com.tormenta.companion.android"
     compileSdk {
@@ -52,8 +61,8 @@ android {
         applicationId = "br.com.tormenta.companion.android"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -61,12 +70,22 @@ android {
         compose = true
     }
 
+    // A pasta gerada contém os recursos compartilhados, sem o ícone ICO exclusivo do Desktop.
+    // O módulo :shared exclui assets/** dos próprios recursos para evitar entradas duplicadas.
+    sourceSets.getByName("main").assets.directories.add(
+        layout.buildDirectory.dir("generated/commonAndroidAssets").get().asFile.absolutePath
+    )
+
     packaging {
         resources.excludes += setOf(
             "/META-INF/{AL2.0,LGPL2.1}",
             "/META-INF/DEPENDENCIES"
         )
     }
+}
+
+tasks.matching { it.name == "preBuild" }.configureEach {
+    dependsOn(prepareCommonAndroidAssets)
 }
 
 val sharedReaderBridge = rootProject.file("src/commonMain/resources/anyflip-reader-bridge.js")
